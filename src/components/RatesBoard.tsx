@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { useSaka } from '../context/SakaContext';
 import { SYMBOLS, TEXTS } from '../lib/i18n';
 import {
@@ -8,13 +8,38 @@ import {
   formatDateTime,
   formatFx,
   formatRate,
+  getEffectiveRate,
+  getEffectiveStock,
+  getManualRate,
+  getRateMode,
+  getStockOffset,
   latestHackach,
-  latestRateOf,
   parseNum,
   stockOf,
   weightedRateOf,
 } from '../lib/sakaMath';
-import type { CurrencyCode, HackachTransfer } from '../types/saka';
+import type { CurrencyCode, HackachTransfer, RateMode, WorkspaceSettings } from '../types/saka';
+
+function rateModePatch(cur: CurrencyCode, mode: RateMode): Partial<WorkspaceSettings> {
+  if (cur === 'USD') return { rateModeUsd: mode };
+  if (cur === 'EUR') return { rateModeEur: mode };
+  if (cur === 'USDT') return { rateModeUsdt: mode };
+  return { rateModeTry: mode };
+}
+
+function manualRatePatch(cur: CurrencyCode, rate: number): Partial<WorkspaceSettings> {
+  if (cur === 'USD') return { rateModeUsd: 'manual', manualRateUsd: rate };
+  if (cur === 'EUR') return { rateModeEur: 'manual', manualRateEur: rate };
+  if (cur === 'USDT') return { rateModeUsdt: 'manual', manualRateUsdt: rate };
+  return { rateModeTry: 'manual', manualRateTry: rate };
+}
+
+function stockOffsetPatch(cur: CurrencyCode, offset: number): Partial<WorkspaceSettings> {
+  if (cur === 'USD') return { stockOffsetUsd: offset };
+  if (cur === 'EUR') return { stockOffsetEur: offset };
+  if (cur === 'USDT') return { stockOffsetUsdt: offset };
+  return { stockOffsetTry: offset };
+}
 
 export function RatesBoard({ compact = false }: { compact?: boolean }) {
   const {
@@ -40,6 +65,14 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
   const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
   const [feeInput, setFeeInput] = useState(String(settings.feePct).replace('.', ','));
 
+  // Inline manual rate editing
+  const [editingRateCur, setEditingRateCur] = useState<CurrencyCode | null>(null);
+  const [rateDraft, setRateDraft] = useState('');
+
+  // Inline manual stock adjustment
+  const [editingStockCur, setEditingStockCur] = useState<CurrencyCode | null>(null);
+  const [stockDraft, setStockDraft] = useState('');
+
   React.useEffect(() => {
     setFeeInput(String(settings.feePct).replace('.', ','));
   }, [settings.feePct]);
@@ -64,6 +97,54 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
     if (cur === 'USD') return settings.lowStockUsd;
     if (cur === 'EUR') return settings.lowStockEur;
     return settings.lowStockUsdt;
+  };
+
+  const openRateEdit = (cur: CurrencyCode) => {
+    const current = getEffectiveRate(hackach, settings, cur, 'latest') || getManualRate(settings, cur);
+    setEditingRateCur(cur);
+    setRateDraft(current > 0 ? String(current).replace('.', ',') : '');
+  };
+
+  const saveManualRate = async (cur: CurrencyCode) => {
+    const val = parseNum(rateDraft);
+    if (val <= 0) return;
+    await updateSettings(manualRatePatch(cur, val));
+    setEditingRateCur(null);
+  };
+
+  const toggleRateMode = async (cur: CurrencyCode) => {
+    const mode = getRateMode(settings, cur);
+    if (mode === 'auto') {
+      const existingManual = getManualRate(settings, cur);
+      if (existingManual > 0) {
+        await updateSettings(rateModePatch(cur, 'manual'));
+      } else {
+        openRateEdit(cur);
+      }
+    } else {
+      await updateSettings(rateModePatch(cur, 'auto'));
+      setEditingRateCur((curr) => (curr === cur ? null : curr));
+    }
+  };
+
+  const openStockEdit = (cur: CurrencyCode) => {
+    const current = getEffectiveStock(hackach, transactions, settings, cur);
+    setEditingStockCur(cur);
+    setStockDraft(String(Math.round(current * 100) / 100).replace('.', ','));
+  };
+
+  const saveManualStock = async (cur: CurrencyCode) => {
+    const target = parseNum(stockDraft);
+    if (!Number.isFinite(target)) return;
+    const autoBase = stockOf(hackach, transactions, cur);
+    const offset = Math.round((target - autoBase) * 100) / 100;
+    await updateSettings(stockOffsetPatch(cur, offset));
+    setEditingStockCur(null);
+  };
+
+  const resetStockAuto = async (cur: CurrencyCode) => {
+    await updateSettings(stockOffsetPatch(cur, 0));
+    setEditingStockCur((curr) => (curr === cur ? null : curr));
   };
 
   const openNew = () => {
@@ -118,67 +199,202 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
   };
 
   return (
-    <section aria-label="HACKACH" className="space-y-4">
-      <div className="rounded-2xl bg-gradient-to-br from-[#c4123e] to-[#7b0d32] dark:from-[#4a0b22] dark:to-[#200a1c] text-white p-4 sm:p-5">
+    <section aria-label={dict.tRates} className="space-y-4">
+      <div className="rounded-2xl bg-gradient-to-br from-[#c4123e] via-[#a3123c] to-[#2347d6] dark:from-[#4a0b22] dark:via-[#2c1238] dark:to-[#18286b] text-white p-4 sm:p-5 shadow-md">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {activeCurrencies.map((cur) => {
-            const rate = latestRateOf(hackach, cur);
+            const mode = getRateMode(settings, cur);
+            const rate = getEffectiveRate(hackach, settings, cur, 'latest');
             const avg = weightedRateOf(hackach, cur);
+            const isEditing = editingRateCur === cur;
+
             return (
               <div
                 key={`rate-${cur}`}
-                className="rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3.5"
+                className="rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-slate-100 p-3.5 shadow-xs flex flex-col justify-between gap-1.5"
               >
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {dict.hkRate} · 1 {SYMBOLS[cur]}
-                </div>
-                <div className="font-display text-xl sm:text-2xl font-bold text-[#c4123e] dark:text-[#ff5a7a] tabular-nums mt-0.5 truncate">
-                  {rate ? `${formatRate(rate, lang)} CFA` : dict.noRate}
-                </div>
-                {avg > 0 && Math.abs(avg - rate) > 0.001 && (
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
-                    {dict.rateWeighted} : {formatRate(avg, lang)}
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {dict.hkRate} · 1 {SYMBOLS[cur]}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void toggleRateMode(cur)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                        mode === 'manual'
+                          ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {mode === 'manual' ? dict.rateManual : dict.rateAuto}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => (isEditing ? setEditingRateCur(null) : openRateEdit(cur))}
+                      title={dict.editRate}
+                      aria-label={dict.editRate}
+                      className="p-1 rounded-md text-slate-400 hover:text-[#c4123e] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                   </div>
+                </div>
+
+                {isEditing ? (
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      inputMode="decimal"
+                      value={rateDraft}
+                      onChange={(e) => setRateDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void saveManualRate(cur);
+                        }
+                      }}
+                      placeholder="12,5"
+                      autoFocus
+                      className="w-full min-h-[38px] px-2.5 rounded-lg border-2 border-[#c4123e] dark:border-[#ff5a7a] bg-white dark:bg-slate-950 font-display text-base font-bold tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void saveManualRate(cur)}
+                      aria-label={dict.save}
+                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg bg-[#c4123e] text-white cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingRateCur(null)}
+                      aria-label={dict.cancel}
+                      className="min-h-[38px] min-w-[34px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="font-display text-xl sm:text-2xl font-bold text-[#c4123e] dark:text-[#ff5a7a] tabular-nums truncate">
+                      {rate ? `${formatRate(rate, lang)} CFA` : dict.noRate}
+                    </div>
+                    {mode === 'auto' && avg > 0 && Math.abs(avg - rate) > 0.001 && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {dict.rateWeighted} : {formatRate(avg, lang)}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             );
           })}
 
           {activeCurrencies.map((cur) => {
-            const stock = stockOf(hackach, transactions, cur);
+            const stock = getEffectiveStock(hackach, transactions, settings, cur);
+            const offset = getStockOffset(settings, cur);
+            const hasManualOffset = Math.abs(offset) > 0.001;
             const hasBatch = Boolean(latestHackach(hackach, cur)) || stock !== 0;
             if (!hasBatch && cur !== 'TRY' && cur !== 'USD') return null;
             const thresh = thresholdFor(cur);
-            const isLow = stock < 0 || (thresh > 0 && stock < thresh && hasBatch);
+            const isLow = stock < 0 || (thresh > 0 && stock < thresh && (hasBatch || hasManualOffset));
+            const isEditing = editingStockCur === cur;
+
             return (
               <div
                 key={`stock-${cur}`}
-                className="rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3.5"
+                className="rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-slate-100 p-3.5 shadow-xs flex flex-col justify-between gap-1.5"
               >
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {dict.stock} {cur}
-                </div>
-                <div
-                  className={`font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5 truncate ${
-                    stock < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : isLow
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {formatFx(stock, cur, lang)}
-                </div>
-                {isLow && (
-                  <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-0.5">
-                    {dict.lowThresh(formatFx(stock, cur, lang))}
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {dict.stock} {cur}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {hasManualOffset && (
+                      <button
+                        type="button"
+                        onClick={() => void resetStockAuto(cur)}
+                        title={dict.resetAuto}
+                        className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>{dict.rateAuto}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => (isEditing ? setEditingStockCur(null) : openStockEdit(cur))}
+                      title={dict.editStock}
+                      aria-label={dict.editStock}
+                      className="p-1 rounded-md text-slate-400 hover:text-[#2347d6] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                   </div>
+                </div>
+
+                {isEditing ? (
+                  <div className="space-y-1">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {dict.stockRealLabel} ({SYMBOLS[cur]})
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        inputMode="decimal"
+                        value={stockDraft}
+                        onChange={(e) => setStockDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void saveManualStock(cur);
+                          }
+                        }}
+                        autoFocus
+                        className="w-full min-h-[38px] px-2.5 rounded-lg border-2 border-[#2347d6] bg-white dark:bg-slate-950 font-display text-base font-bold tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void saveManualStock(cur)}
+                        aria-label={dict.save}
+                        className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg bg-[#2347d6] text-white cursor-pointer"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingStockCur(null)}
+                        aria-label={dict.cancel}
+                        className="min-h-[38px] min-w-[34px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div
+                      className={`font-display text-xl sm:text-2xl font-bold tabular-nums truncate ${
+                        stock < 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : isLow
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-900 dark:text-white'
+                      }`}
+                    >
+                      {formatFx(stock, cur, lang)}
+                    </div>
+                    {isLow && (
+                      <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                        {dict.lowThresh(formatFx(stock, cur, lang))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             );
           })}
 
-          <div className="rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3.5">
+          <div className="rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-slate-100 p-3.5 shadow-xs">
             <div className="text-xs text-slate-500 dark:text-slate-400">{dict.cash}</div>
             <div
               className={`font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5 truncate ${
@@ -194,7 +410,7 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
             )}
           </div>
 
-          <div className="rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3.5 flex flex-col justify-between">
+          <div className="rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-slate-100 p-3.5 shadow-xs flex flex-col justify-between">
             <label
               htmlFor="sFeeGlobal"
               className="text-xs text-slate-500 dark:text-slate-400"
@@ -331,7 +547,7 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
       </div>
 
       {!compact && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-4 sm:p-5 shadow-xs">
           <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white mb-3">
             {dict.hist}
           </h2>

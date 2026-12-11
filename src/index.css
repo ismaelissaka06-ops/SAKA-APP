@@ -27,3 +27,42 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.saka-canvas {
+  position: relative;
+  background-color: #f4f6fc;
+  background-image:
+    radial-gradient(920px 520px at 6% -6%, rgba(196, 18, 62, 0.11), transparent 60%),
+    radial-gradient(840px 500px at 96% 12%, rgba(35, 71, 214, 0.13), transparent 60%),
+    radial-gradient(900px 600px at 50% 108%, rgba(124, 77, 255, 0.08), transparent 62%);
+  background-attachment: fixed;
+}
+
+.dark .saka-canvas {
+  background-color: #090b16;
+  background-image:
+    radial-gradient(920px 520px at 6% -6%, rgba(255, 70, 115, 0.18), transparent 60%),
+    radial-gradient(840px 500px at 96% 12%, rgba(79, 111, 240, 0.22), transparent 60%),
+    radial-gradient(900px 600px at 50% 108%, rgba(138, 92, 255, 0.14), transparent 62%);
+}
+
+.saka-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(35, 71, 214, 0.14) 1px, transparent 1.2px),
+    radial-gradient(rgba(196, 18, 62, 0.10) 0.8px, transparent 1.1px);
+  background-size: 44px 44px, 89px 89px;
+  background-position: 0 0, 22px 47px;
+  opacity: 0.65;
+}
+
+.dark .saka-canvas::before {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.24) 1px, transparent 1.2px),
+    radial-gradient(rgba(134, 160, 255, 0.18) 0.8px, transparent 1.1px);
+  opacity: 0.4;
+}

@@ -30,6 +30,18 @@ service cloud.firestore {
       return cur is string && cur.size() <= 10 && cur in ['TRY', 'USD', 'EUR', 'USDT'];
     }
 
+    function isValidRateModeField(data, key) {
+      return !(key in data) || (data[key] is string && data[key].size() <= 16 && data[key] in ['auto', 'manual']);
+    }
+
+    function isValidManualRateField(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0 && data[key] <= 10000000);
+    }
+
+    function isValidStockOffsetField(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= -1000000000 && data[key] <= 1000000000);
+    }
+
     function isValidWorkspace(data, userId) {
       return data.keys().hasAll([
         'uid', 'email', 'displayName', 'feePct', 'fundCfa', 'currencies',
@@ -39,6 +51,9 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'uid', 'email', 'displayName', 'feePct', 'fundCfa', 'currencies',
         'lowStockTry', 'lowStockUsd', 'lowStockEur', 'lowStockUsdt',
+        'rateModeTry', 'rateModeUsd', 'rateModeEur', 'rateModeUsdt',
+        'manualRateTry', 'manualRateUsd', 'manualRateEur', 'manualRateUsdt',
+        'stockOffsetTry', 'stockOffsetUsd', 'stockOffsetEur', 'stockOffsetUsdt',
         'createdAt', 'updatedAt'
       ])
       && data.uid == userId
@@ -53,6 +68,18 @@ service cloud.firestore {
       && data.lowStockUsd is number && data.lowStockUsd >= 0
       && data.lowStockEur is number && data.lowStockEur >= 0
       && data.lowStockUsdt is number && data.lowStockUsdt >= 0
+      && isValidRateModeField(data, 'rateModeTry')
+      && isValidRateModeField(data, 'rateModeUsd')
+      && isValidRateModeField(data, 'rateModeEur')
+      && isValidRateModeField(data, 'rateModeUsdt')
+      && isValidManualRateField(data, 'manualRateTry')
+      && isValidManualRateField(data, 'manualRateUsd')
+      && isValidManualRateField(data, 'manualRateEur')
+      && isValidManualRateField(data, 'manualRateUsdt')
+      && isValidStockOffsetField(data, 'stockOffsetTry')
+      && isValidStockOffsetField(data, 'stockOffsetUsd')
+      && isValidStockOffsetField(data, 'stockOffsetEur')
+      && isValidStockOffsetField(data, 'stockOffsetUsdt')
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -168,7 +195,11 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'feePct', 'fundCfa', 'currencies',
-          'lowStockTry', 'lowStockUsd', 'lowStockEur', 'lowStockUsdt', 'updatedAt'
+          'lowStockTry', 'lowStockUsd', 'lowStockEur', 'lowStockUsdt',
+          'rateModeTry', 'rateModeUsd', 'rateModeEur', 'rateModeUsdt',
+          'manualRateTry', 'manualRateUsd', 'manualRateEur', 'manualRateUsdt',
+          'stockOffsetTry', 'stockOffsetUsd', 'stockOffsetEur', 'stockOffsetUsdt',
+          'updatedAt'
         ]);
       allow delete: if false;
 

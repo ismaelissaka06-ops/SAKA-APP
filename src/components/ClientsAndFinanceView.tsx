@@ -262,352 +262,277 @@ export function ClientsAndFinanceView() {
 
   return (
     <div className="space-y-6">
-      {/* Import / Export & Backup Section */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-        <div>
-          <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white m-0">
-            {dict.importOldTitle}
-          </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 mb-0">
-            {dict.importOldDesc}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2.5">
-          <label className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2347d6] hover:bg-[#1b3ab6] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer">
-            <Upload className="w-4 h-4" />
-            <span>{dict.importFileBtn}</span>
-            <input
-              type="file"
-              accept="application/json,.json"
-              onChange={(e) => void handleFileChange(e)}
-              className="hidden"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={() => setPasteOpen((v) => !v)}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            {dict.importPasteBtn}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExport}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold inline-flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>{dict.exp}</span>
-          </button>
-        </div>
-
-        {pasteOpen && (
-          <div className="space-y-2">
-            <textarea
-              value={pasteText}
-              onChange={(e) => setPasteText(e.target.value)}
-              placeholder={dict.importPastePlaceholder}
-              className="w-full min-h-[120px] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
-            />
-            <button
-              type="button"
-              onClick={handleParsePaste}
-              className="min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
-            >
-              Analyser le JSON
-            </button>
-          </div>
-        )}
-
-        {importStatus && (
-          <div
-            className={`text-sm font-medium ${
-              importStatus.bad
-                ? 'text-rose-600 dark:text-rose-400'
-                : 'text-emerald-600 dark:text-emerald-400'
-            }`}
-          >
-            {importStatus.msg}
-          </div>
-        )}
-
-        {pendingImport && (
-          <button
-            type="button"
-            onClick={() => void handleConfirmImport()}
-            className="min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
-          >
-            {dict.importConfirmBtn}
-          </button>
-        )}
-      </section>
-
-      {/* Clients Directory & Operational Expenses Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Clients Directory */}
-        <section className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 1. Regular Clients Directory (Primary Purpose) */}
+      <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-5 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
             <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white m-0">
               {dict.clientsTitle}
             </h2>
-            <button
-              type="button"
-              onClick={openClientNew}
-              className="min-h-[40px] px-3.5 rounded-xl bg-[#2347d6] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{dict.addClient}</span>
-            </button>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 mb-0">
+              {dict.clientsDesc}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={openClientNew}
+            className="min-h-[42px] px-4 rounded-xl bg-[#2347d6] hover:bg-[#1b3ab6] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{dict.addClient}</span>
+          </button>
+        </div>
 
-          <input
-            value={clientQuery}
-            onChange={(e) => setClientQuery(e.target.value)}
-            placeholder={dict.search}
-            className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-          />
+        <input
+          value={clientQuery}
+          onChange={(e) => setClientQuery(e.target.value)}
+          placeholder={dict.search}
+          className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+        />
 
-          {clientFormOpen && (
-            <form
-              onSubmit={(e) => void handleSaveClient(e)}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3"
-            >
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">{dict.client} *</label>
-                <input
-                  required
-                  value={cName}
-                  onChange={(e) => setCName(e.target.value)}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">{dict.phone}</label>
-                <input
-                  value={cPhone}
-                  onChange={(e) => setCPhone(e.target.value)}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">{dict.benef}</label>
-                <input
-                  value={cBenef}
-                  onChange={(e) => setCBenef(e.target.value)}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">{dict.way}</label>
-                <input
-                  value={cWay}
-                  onChange={(e) => setCWay(e.target.value)}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs text-slate-500 mb-1">{dict.benefAccount}</label>
-                <input
-                  value={cAcc}
-                  onChange={(e) => setCAcc(e.target.value)}
-                  className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono"
-                />
-              </div>
-              <div className="sm:col-span-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setClientFormOpen(false)}
-                  className="min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+        {clientFormOpen && (
+          <form
+            onSubmit={(e) => void handleSaveClient(e)}
+            className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3"
+          >
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">{dict.client} *</label>
+              <input
+                required
+                value={cName}
+                onChange={(e) => setCName(e.target.value)}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">{dict.phone}</label>
+              <input
+                value={cPhone}
+                onChange={(e) => setCPhone(e.target.value)}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">{dict.benef}</label>
+              <input
+                value={cBenef}
+                onChange={(e) => setCBenef(e.target.value)}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">{dict.way}</label>
+              <input
+                value={cWay}
+                onChange={(e) => setCWay(e.target.value)}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-slate-500 mb-1">{dict.benefAccount}</label>
+              <input
+                value={cAcc}
+                onChange={(e) => setCAcc(e.target.value)}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono"
+              />
+            </div>
+            <div className="sm:col-span-2 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setClientFormOpen(false)}
+                className="min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                {dict.cancel}
+              </button>
+              <button
+                type="submit"
+                className="min-h-[40px] px-4 rounded-lg bg-[#2347d6] text-white text-xs font-semibold cursor-pointer"
+              >
+                {dict.save}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {filteredClients.length === 0 ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400">{dict.clientsEmpty}</p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {filteredClients.map((c) => {
+              const stats = clientMetrics.get(c.name.trim().toLowerCase()) || {
+                volume: 0,
+                debt: 0,
+                count: 0,
+              };
+              return (
+                <div
+                  key={c.id}
+                  className="py-3 flex flex-wrap items-center justify-between gap-3"
                 >
-                  {dict.cancel}
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-[40px] px-4 rounded-lg bg-[#2347d6] text-white text-xs font-semibold cursor-pointer"
-                >
-                  {dict.save}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {filteredClients.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{dict.clientsEmpty}</p>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredClients.map((c) => {
-                const stats = clientMetrics.get(c.name.trim().toLowerCase()) || {
-                  volume: 0,
-                  debt: 0,
-                  count: 0,
-                };
-                return (
-                  <div
-                    key={c.id}
-                    className="py-3 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="font-semibold text-slate-900 dark:text-white text-sm">
-                        {c.name}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {[c.phone, c.defaultBenef, c.defaultWay, c.defaultBenefAccount]
-                          .filter(Boolean)
-                          .join(' · ') || '—'}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        {stats.count} {dict.tx} · {dict.clientVolume} :{' '}
-                        {formatCfa(stats.volume, lang)}
-                        {stats.debt > 0 && (
-                          <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                            {' '}
-                            · {dict.clientDebt} : {formatCfa(stats.debt, lang)}
-                          </span>
-                        )}
-                      </div>
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white text-sm">
+                      {c.name}
                     </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => prefillCalcForClient(c)}
-                        className="min-h-[36px] px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>{dict.newTxForClient}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openClientEdit(c)}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          armDelete(`c-${c.id}`, () => void deleteClient(c.id))
-                        }
-                        className={`min-h-[36px] px-2 inline-flex items-center gap-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                          armedDeleteKey === `c-${c.id}`
-                            ? 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400'
-                            : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        {armedDeleteKey === `c-${c.id}` && <span>{dict.confirm}</span>}
-                      </button>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {[c.phone, c.defaultBenef, c.defaultWay, c.defaultBenefAccount]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {stats.count} {dict.tx} · {dict.clientVolume} :{' '}
+                      {formatCfa(stats.volume, lang)}
+                      {stats.debt > 0 && (
+                        <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                          {' '}
+                          · {dict.clientDebt} : {formatCfa(stats.debt, lang)}
+                        </span>
+                      )}
                     </div>
                   </div>
-                );
-              })}
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => prefillCalcForClient(c)}
+                      className="min-h-[38px] px-3.5 rounded-lg bg-[#2347d6] hover:bg-[#1b3ab6] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>{dict.newTxForClient}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openClientEdit(c)}
+                      aria-label={dict.edit}
+                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        armDelete(`c-${c.id}`, () => void deleteClient(c.id))
+                      }
+                      aria-label={dict.del}
+                      className={`min-h-[38px] px-2 inline-flex items-center gap-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                        armedDeleteKey === `c-${c.id}`
+                          ? 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400'
+                          : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      {armedDeleteKey === `c-${c.id}` && <span>{dict.confirm}</span>}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 2. Expenses & Settings + Backup Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-5 shadow-sm space-y-4">
+          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white m-0">
+            {dict.expensesTitle}
+          </h2>
+
+          <form onSubmit={(e) => void handleAddExpense(e)} className="space-y-3">
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">
+                {dict.expenseLabel}
+              </label>
+              <input
+                required
+                value={eLabel}
+                onChange={(e) => setELabel(e.target.value)}
+                maxLength={160}
+                className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">
+                  {dict.expenseCat}
+                </label>
+                <select
+                  value={eCat}
+                  onChange={(e) => setECat(e.target.value as ExpenseCategory)}
+                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                >
+                  <option value="frais_transfert">{dict.catTransfer}</option>
+                  <option value="banque">{dict.catBank}</option>
+                  <option value="mobile_money">{dict.catMobile}</option>
+                  <option value="autre">{dict.catOther}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">CFA</label>
+                <input
+                  required
+                  inputMode="decimal"
+                  value={eAmt}
+                  onChange={(e) => setEAmt(e.target.value)}
+                  placeholder="2500"
+                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="w-full min-h-[42px] rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold cursor-pointer"
+            >
+              {dict.addExpense}
+            </button>
+          </form>
+
+          {sortedExpenses.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {dict.expensesEmpty}
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {sortedExpenses.slice(0, 12).map((ex) => (
+                <div
+                  key={ex.id}
+                  className="py-2.5 flex items-center justify-between gap-2 text-sm"
+                >
+                  <div>
+                    <div className="font-medium text-slate-900 dark:text-white">
+                      {ex.label}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {formatDateTime(ex.date, lang)} · {catLabel(ex.category)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">
+                      -{formatCfa(ex.amountCfa, lang)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        armDelete(`e-${ex.id}`, () => void deleteExpense(ex.id))
+                      }
+                      aria-label={dict.del}
+                      className={`min-h-[34px] px-2 rounded-lg text-xs cursor-pointer ${
+                        armedDeleteKey === `e-${ex.id}`
+                          ? 'bg-rose-50 dark:bg-rose-950 text-rose-600'
+                          : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </section>
 
-        {/* Expenses & Settings Column */}
-        <div className="lg:col-span-5 space-y-6">
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white m-0">
-              {dict.expensesTitle}
-            </h2>
-
-            <form onSubmit={(e) => void handleAddExpense(e)} className="space-y-3">
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">
-                  {dict.expenseLabel}
-                </label>
-                <input
-                  required
-                  value={eLabel}
-                  onChange={(e) => setELabel(e.target.value)}
-                  maxLength={160}
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-xs text-slate-500 mb-1">
-                    {dict.expenseCat}
-                  </label>
-                  <select
-                    value={eCat}
-                    onChange={(e) => setECat(e.target.value as ExpenseCategory)}
-                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                  >
-                    <option value="frais_transfert">{dict.catTransfer}</option>
-                    <option value="banque">{dict.catBank}</option>
-                    <option value="mobile_money">{dict.catMobile}</option>
-                    <option value="autre">{dict.catOther}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-500 mb-1">CFA</label>
-                  <input
-                    required
-                    inputMode="decimal"
-                    value={eAmt}
-                    onChange={(e) => setEAmt(e.target.value)}
-                    placeholder="2500"
-                    className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                className="w-full min-h-[42px] rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold cursor-pointer"
-              >
-                {dict.addExpense}
-              </button>
-            </form>
-
-            {sortedExpenses.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {dict.expensesEmpty}
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {sortedExpenses.slice(0, 15).map((ex) => (
-                  <div
-                    key={ex.id}
-                    className="py-2.5 flex items-center justify-between gap-2 text-sm"
-                  >
-                    <div>
-                      <div className="font-medium text-slate-900 dark:text-white">
-                        {ex.label}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {formatDateTime(ex.date, lang)} · {catLabel(ex.category)}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">
-                        -{formatCfa(ex.amountCfa, lang)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          armDelete(`e-${ex.id}`, () => void deleteExpense(ex.id))
-                        }
-                        className={`min-h-[34px] px-2 rounded-lg text-xs cursor-pointer ${
-                          armedDeleteKey === `e-${ex.id}`
-                            ? 'bg-rose-50 dark:bg-rose-950 text-rose-600'
-                            : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white m-0">
+        <section className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-5 shadow-sm space-y-5">
+          <div className="space-y-4">
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white m-0">
               {dict.settings}
             </h2>
 
@@ -705,8 +630,89 @@ export function ClientsAndFinanceView() {
                 )}
               </div>
             </div>
-          </section>
-        </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white m-0">
+                {dict.importOldTitle}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-0">
+                {dict.importOldDesc}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <label className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#2347d6] hover:bg-[#1b3ab6] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{dict.importFileBtn}</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => void handleFileChange(e)}
+                  className="hidden"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setPasteOpen((v) => !v)}
+                className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {dict.importPasteBtn}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExport}
+                className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{dict.exp}</span>
+              </button>
+            </div>
+
+            {pasteOpen && (
+              <div className="space-y-2">
+                <textarea
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  placeholder={dict.importPastePlaceholder}
+                  className="w-full min-h-[100px] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleParsePaste}
+                  className="min-h-[38px] px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+                >
+                  Analyser le JSON
+                </button>
+              </div>
+            )}
+
+            {importStatus && (
+              <div
+                className={`text-xs font-medium ${
+                  importStatus.bad
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {importStatus.msg}
+              </div>
+            )}
+
+            {pendingImport && (
+              <button
+                type="button"
+                onClick={() => void handleConfirmImport()}
+                className="min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                {dict.importConfirmBtn}
+              </button>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

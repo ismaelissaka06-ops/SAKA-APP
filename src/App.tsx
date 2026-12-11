@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Cloud, LogIn, Upload, X } from 'lucide-react';
+import { MotionConfig } from 'motion/react';
 import { CalculatorView } from './components/CalculatorView';
 import { ClientsAndFinanceView } from './components/ClientsAndFinanceView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -48,13 +49,13 @@ function SakaShell() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 md:pb-12">
+    <div className="saka-canvas min-h-screen text-slate-900 dark:text-slate-100 pb-24 md:pb-12">
       <TopBar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-6">
         {/* Cloud Sync / Migration Banner */}
         {authReady && !user && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <Cloud className="w-5 h-5 text-[#2347d6] dark:text-[#86a0ff] shrink-0 mt-0.5" />
               <div>
@@ -88,7 +89,7 @@ function SakaShell() {
         )}
 
         {legacyLocalDetected && user && (
-          <div className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/95 dark:bg-blue-950/60 backdrop-blur-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-sm font-medium text-blue-900 dark:text-blue-200">
               {dict.browserLocalFound(
                 legacyLocalDetected.transactions.length,
@@ -115,7 +116,7 @@ function SakaShell() {
         )}
 
         {phoneBackupPending && user && (
-          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/95 dark:bg-emerald-950/60 backdrop-blur-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
               {dict.phoneBackupFound(phoneBackupPending.txCount, phoneBackupPending.hkCount)}
             </div>
@@ -140,7 +141,7 @@ function SakaShell() {
         )}
 
         {migratedMsg && (
-          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-xl bg-emerald-50/95 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
             {migratedMsg}
           </div>
         )}
@@ -161,7 +162,7 @@ function SakaShell() {
         {tab === 'clients' && <ClientsAndFinanceView />}
       </main>
 
-      <footer className="hidden md:block max-w-7xl mx-auto px-6 py-8 text-center text-xs text-slate-400">
+      <footer className="relative z-10 hidden md:block max-w-7xl mx-auto px-6 py-8 text-center text-xs text-slate-400">
         SAKA · {dict.sub}
       </footer>
     </div>
@@ -171,9 +172,11 @@ function SakaShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <SakaProvider>
-        <SakaShell />
-      </SakaProvider>
+      <MotionConfig reducedMotion="user">
+        <SakaProvider>
+          <SakaShell />
+        </SakaProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

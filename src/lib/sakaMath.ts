@@ -10,6 +10,7 @@ import type {
   LangCode,
   LegacyBackupParsed,
   PayoutStatus,
+  RateMode,
   Transaction,
   WorkspaceSettings,
 } from '../types/saka';
@@ -98,6 +99,42 @@ export function weightedRateOf(hackach: HackachTransfer[], cur: CurrencyCode): n
   return totalAmt > 0 ? totalCfa / totalAmt : 0;
 }
 
+export function getRateMode(settings: WorkspaceSettings, cur: CurrencyCode): RateMode {
+  if (cur === 'USD') return settings.rateModeUsd || 'auto';
+  if (cur === 'EUR') return settings.rateModeEur || 'auto';
+  if (cur === 'USDT') return settings.rateModeUsdt || 'auto';
+  return settings.rateModeTry || 'auto';
+}
+
+export function getManualRate(settings: WorkspaceSettings, cur: CurrencyCode): number {
+  if (cur === 'USD') return parseNum(settings.manualRateUsd);
+  if (cur === 'EUR') return parseNum(settings.manualRateEur);
+  if (cur === 'USDT') return parseNum(settings.manualRateUsdt);
+  return parseNum(settings.manualRateTry);
+}
+
+export function getStockOffset(settings: WorkspaceSettings, cur: CurrencyCode): number {
+  if (cur === 'USD') return parseNum(settings.stockOffsetUsd);
+  if (cur === 'EUR') return parseNum(settings.stockOffsetEur);
+  if (cur === 'USDT') return parseNum(settings.stockOffsetUsdt);
+  return parseNum(settings.stockOffsetTry);
+}
+
+export function getEffectiveRate(
+  hackach: HackachTransfer[],
+  settings: WorkspaceSettings,
+  cur: CurrencyCode,
+  rateSource: 'latest' | 'weighted' = 'latest'
+): number {
+  if (getRateMode(settings, cur) === 'manual') {
+    const manual = getManualRate(settings, cur);
+    if (manual > 0) return manual;
+  }
+  return rateSource === 'weighted'
+    ? weightedRateOf(hackach, cur) || latestRateOf(hackach, cur)
+    : latestRateOf(hackach, cur);
+}
+
 export function stockOf(
   hackach: HackachTransfer[],
   transactions: Transaction[],
@@ -110,6 +147,15 @@ export function stockOf(
     .filter((t) => t.cur === cur)
     .reduce((s, t) => s + parseNum(t.recv), 0);
   return bought - sold;
+}
+
+export function getEffectiveStock(
+  hackach: HackachTransfer[],
+  transactions: Transaction[],
+  settings: WorkspaceSettings,
+  cur: CurrencyCode
+): number {
+  return stockOf(hackach, transactions, cur) + getStockOffset(settings, cur);
 }
 
 export function cashCfa(

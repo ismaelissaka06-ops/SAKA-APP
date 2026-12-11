@@ -11,9 +11,87 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useSaka } from '../context/SakaContext';
 import { TEXTS } from '../lib/i18n';
 import type { TabKey } from '../types/saka';
+
+export function SakaAnimatedBrand({
+  compact = false,
+  lightSurface = false,
+}: {
+  compact?: boolean;
+  lightSurface?: boolean;
+}) {
+  const letters = ['S', 'A', 'K', 'A'];
+  return (
+    <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
+      <motion.div
+        whileHover={{ scale: 1.07, rotate: -3 }}
+        whileTap={{ scale: 0.95 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+        className="relative"
+      >
+        <svg
+          viewBox="0 0 44 44"
+          className={compact ? 'w-8 h-8 shrink-0' : 'w-9 h-9 shrink-0'}
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="sakaLogoGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#e0194a" />
+              <stop offset="1" stopColor="#2347d6" />
+            </linearGradient>
+          </defs>
+          <rect width="44" height="44" rx="12" fill="url(#sakaLogoGrad)" />
+          <motion.path
+            d="M12 17h17l-4-4"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            animate={{ x: [0, 2.5, 0] }}
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.path
+            d="M32 27H15l4 4"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            animate={{ x: [0, -2.5, 0] }}
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        </svg>
+      </motion.div>
+
+      <div className="flex items-baseline gap-0.5 font-display text-xl font-bold tracking-[0.02em] select-none">
+        {letters.map((ch, idx) => (
+          <motion.span
+            key={idx}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            whileHover={{ y: -2 }}
+            transition={{
+              duration: 0.35,
+              delay: idx * 0.06,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            className={
+              lightSurface
+                ? 'text-[#c4123e]'
+                : 'text-[#c4123e] dark:text-[#ff5a7a]'
+            }
+          >
+            {ch}
+          </motion.span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function TopBar() {
   const {
@@ -44,37 +122,16 @@ export function TopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          {/* Zone 1: Brand wordmark */}
           <button
             type="button"
             onClick={() => handleTabClick('calc')}
-            className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-left whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <svg viewBox="0 0 44 44" className="w-9 h-9 shrink-0" aria-hidden="true">
-              <defs>
-                <linearGradient id="sakaLogoGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#c4123e" />
-                  <stop offset="1" stopColor="#2347d6" />
-                </linearGradient>
-              </defs>
-              <rect width="44" height="44" rx="11" fill="url(#sakaLogoGrad)" />
-              <path
-                d="M12 17h17l-4-4M32 27H15l4 4"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              SAKA
-            </span>
+            <SakaAnimatedBrand />
           </button>
 
-          {/* Zone 2: Primary navigation links (Desktop) */}
           <nav className="hidden md:flex items-center gap-1" aria-label="Navigation">
             {navItems.map((item) => {
               const active = tab === item.key;
@@ -83,10 +140,10 @@ export function TopBar() {
                   key={item.key}
                   type="button"
                   onClick={() => handleTabClick(item.key)}
-                  className={`min-h-[40px] px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`min-h-[40px] px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   {item.label}
@@ -95,14 +152,17 @@ export function TopBar() {
             })}
           </nav>
 
-          {/* Zone 3: Utilities & Cloud account action */}
           <div className="flex items-center gap-2 shrink-0">
             <span
               className="hidden lg:inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mr-1 whitespace-nowrap"
               title={user?.email || undefined}
             >
-              {syncState === 'cloud' && <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
-              {syncState === 'syncing' && <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />}
+              {syncState === 'cloud' && (
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              )}
+              {syncState === 'syncing' && (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              )}
               {syncState === 'local' && <CloudOff className="w-3.5 h-3.5 text-slate-400" />}
               <span>
                 {syncState === 'cloud'
@@ -172,7 +232,6 @@ export function TopBar() {
         </div>
       </header>
 
-      {/* Mobile Bottom Tab Navigation */}
       <nav
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md grid grid-cols-4 px-2 py-1"

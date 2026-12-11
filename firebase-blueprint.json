@@ -41,6 +41,50 @@
         "lowStockUsdt": {
           "type": "number"
         },
+        "rateModeTry": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "maxLength": 16
+        },
+        "rateModeUsd": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "maxLength": 16
+        },
+        "rateModeEur": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "maxLength": 16
+        },
+        "rateModeUsdt": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "maxLength": 16
+        },
+        "manualRateTry": {
+          "type": "number"
+        },
+        "manualRateUsd": {
+          "type": "number"
+        },
+        "manualRateEur": {
+          "type": "number"
+        },
+        "manualRateUsdt": {
+          "type": "number"
+        },
+        "stockOffsetTry": {
+          "type": "number"
+        },
+        "stockOffsetUsd": {
+          "type": "number"
+        },
+        "stockOffsetEur": {
+          "type": "number"
+        },
+        "stockOffsetUsdt": {
+          "type": "number"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

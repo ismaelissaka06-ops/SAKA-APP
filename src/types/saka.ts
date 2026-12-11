@@ -12,6 +12,8 @@ export type LangCode = 'fr' | 'en';
 
 export type TabKey = 'calc' | 'rates' | 'journal' | 'clients';
 
+export type RateMode = 'auto' | 'manual';
+
 export interface WorkspaceSettings {
   uid: string;
   email: string;
@@ -23,6 +25,18 @@ export interface WorkspaceSettings {
   lowStockUsd: number;
   lowStockEur: number;
   lowStockUsdt: number;
+  rateModeTry: RateMode;
+  rateModeUsd: RateMode;
+  rateModeEur: RateMode;
+  rateModeUsdt: RateMode;
+  manualRateTry: number;
+  manualRateUsd: number;
+  manualRateEur: number;
+  manualRateUsdt: number;
+  stockOffsetTry: number;
+  stockOffsetUsd: number;
+  stockOffsetEur: number;
+  stockOffsetUsdt: number;
 }
 
 export interface HackachTransfer {

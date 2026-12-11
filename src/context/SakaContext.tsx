@@ -57,6 +57,18 @@ const DEFAULT_SETTINGS: WorkspaceSettings = {
   lowStockUsd: 100,
   lowStockEur: 100,
   lowStockUsdt: 100,
+  rateModeTry: 'auto',
+  rateModeUsd: 'auto',
+  rateModeEur: 'auto',
+  rateModeUsdt: 'auto',
+  manualRateTry: 0,
+  manualRateUsd: 0,
+  manualRateEur: 0,
+  manualRateUsdt: 0,
+  stockOffsetTry: 0,
+  stockOffsetUsd: 0,
+  stockOffsetEur: 0,
+  stockOffsetUsdt: 0,
 };
 
 const DEFAULT_CALC: CalcState = {
@@ -89,19 +101,7 @@ interface SakaContextValue {
   calc: CalcState;
   setCalc: React.Dispatch<React.SetStateAction<CalcState>>;
   updateSettings: (
-    patch: Partial<
-      Pick<
-        WorkspaceSettings,
-        | 'feePct'
-        | 'fundCfa'
-        | 'currencies'
-        | 'lowStockTry'
-        | 'lowStockUsd'
-        | 'lowStockEur'
-        | 'lowStockUsdt'
-        | 'displayName'
-      >
-    >
+    patch: Partial<Omit<WorkspaceSettings, 'uid' | 'email'>>
   ) => Promise<void>;
   addHackach: (input: {
     cur: CurrencyCode;
@@ -425,6 +425,18 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
             lowStockUsd: Number(d.lowStockUsd ?? 100),
             lowStockEur: Number(d.lowStockEur ?? 100),
             lowStockUsdt: Number(d.lowStockUsdt ?? 100),
+            rateModeTry: d.rateModeTry === 'manual' ? 'manual' : 'auto',
+            rateModeUsd: d.rateModeUsd === 'manual' ? 'manual' : 'auto',
+            rateModeEur: d.rateModeEur === 'manual' ? 'manual' : 'auto',
+            rateModeUsdt: d.rateModeUsdt === 'manual' ? 'manual' : 'auto',
+            manualRateTry: Number(d.manualRateTry ?? 0),
+            manualRateUsd: Number(d.manualRateUsd ?? 0),
+            manualRateEur: Number(d.manualRateEur ?? 0),
+            manualRateUsdt: Number(d.manualRateUsdt ?? 0),
+            stockOffsetTry: Number(d.stockOffsetTry ?? 0),
+            stockOffsetUsd: Number(d.stockOffsetUsd ?? 0),
+            stockOffsetEur: Number(d.stockOffsetEur ?? 0),
+            stockOffsetUsdt: Number(d.stockOffsetUsdt ?? 0),
           });
         }
         setSyncState('cloud');
@@ -577,6 +589,18 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
       lowStockUsd: Math.max(0, Number(patch.lowStockUsd ?? settings.lowStockUsd)),
       lowStockEur: Math.max(0, Number(patch.lowStockEur ?? settings.lowStockEur)),
       lowStockUsdt: Math.max(0, Number(patch.lowStockUsdt ?? settings.lowStockUsdt)),
+      rateModeTry: patch.rateModeTry ?? settings.rateModeTry,
+      rateModeUsd: patch.rateModeUsd ?? settings.rateModeUsd,
+      rateModeEur: patch.rateModeEur ?? settings.rateModeEur,
+      rateModeUsdt: patch.rateModeUsdt ?? settings.rateModeUsdt,
+      manualRateTry: Math.max(0, Number(patch.manualRateTry ?? settings.manualRateTry)),
+      manualRateUsd: Math.max(0, Number(patch.manualRateUsd ?? settings.manualRateUsd)),
+      manualRateEur: Math.max(0, Number(patch.manualRateEur ?? settings.manualRateEur)),
+      manualRateUsdt: Math.max(0, Number(patch.manualRateUsdt ?? settings.manualRateUsdt)),
+      stockOffsetTry: Number(patch.stockOffsetTry ?? settings.stockOffsetTry),
+      stockOffsetUsd: Number(patch.stockOffsetUsd ?? settings.stockOffsetUsd),
+      stockOffsetEur: Number(patch.stockOffsetEur ?? settings.stockOffsetEur),
+      stockOffsetUsdt: Number(patch.stockOffsetUsdt ?? settings.stockOffsetUsdt),
     };
 
     if (!user) {
@@ -594,6 +618,18 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
         lowStockUsd: next.lowStockUsd,
         lowStockEur: next.lowStockEur,
         lowStockUsdt: next.lowStockUsdt,
+        rateModeTry: next.rateModeTry,
+        rateModeUsd: next.rateModeUsd,
+        rateModeEur: next.rateModeEur,
+        rateModeUsdt: next.rateModeUsdt,
+        manualRateTry: next.manualRateTry,
+        manualRateUsd: next.manualRateUsd,
+        manualRateEur: next.manualRateEur,
+        manualRateUsdt: next.manualRateUsdt,
+        stockOffsetTry: next.stockOffsetTry,
+        stockOffsetUsd: next.stockOffsetUsd,
+        stockOffsetEur: next.stockOffsetEur,
+        stockOffsetUsdt: next.stockOffsetUsdt,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
