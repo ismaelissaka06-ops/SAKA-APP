@@ -292,60 +292,6 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
   }, [calc]);
 
   useEffect(() => {
-    let active = true;
-    fetch('/assets/aistudio/saka-sauvegarde-2026-12-11_7613b0d1.json')
-      .then((res) => (res.ok ? res.text() : ''))
-      .then((text) => {
-        if (!active || !text) return;
-        const parsed = parseSakaBackup(text);
-        setPhoneBackup(parsed);
-        // Hydrate empty local store so user immediately sees their phone data
-        const local = loadLocalStore();
-        if (local.transactions.length === 0 && local.hackach.length === 0) {
-          setSettings((prev) => ({
-            ...prev,
-            feePct: parsed.settings.feePct,
-            fundCfa: parsed.settings.fundCfa,
-          }));
-          setHackach(parsed.hackach.map((h) => ({ ...h, ownerId: 'local' })));
-          setTransactions(parsed.transactions.map((t) => ({ ...t, ownerId: 'local' })));
-          const clientMap = new Map<string, ClientContact>();
-          for (const tx of parsed.transactions) {
-            const key = tx.client.trim().toLowerCase();
-            if (key && !clientMap.has(key)) {
-              clientMap.set(key, {
-                id: sanitizeId(`c_${tx.id}`, 'c'),
-                ownerId: 'local',
-                name: tx.client,
-                phone: tx.phone,
-                defaultBenef: tx.benef,
-                defaultWay: tx.way,
-                defaultBenefAccount: tx.benefAccount,
-                notes: '',
-              });
-            } else if (key) {
-              const existing = clientMap.get(key)!;
-              clientMap.set(key, {
-                ...existing,
-                phone: existing.phone || tx.phone,
-                defaultBenef: existing.defaultBenef || tx.benef,
-                defaultWay: existing.defaultWay || tx.way,
-                defaultBenefAccount: existing.defaultBenefAccount || tx.benefAccount,
-              });
-            }
-          }
-          setClients([...clientMap.values()]);
-        }
-      })
-      .catch(() => {
-        // ignore if asset unavailable
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!user) {
       try {
         localStorage.setItem(
