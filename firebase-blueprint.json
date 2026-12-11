@@ -1,0 +1,400 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private workspace settings and cash baseline for a SAKA operator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "feePct": {
+          "type": "number"
+        },
+        "fundCfa": {
+          "type": "number"
+        },
+        "currencies": {
+          "type": "array"
+        },
+        "lowStockTry": {
+          "type": "number"
+        },
+        "lowStockUsd": {
+          "type": "number"
+        },
+        "lowStockEur": {
+          "type": "number"
+        },
+        "lowStockUsdt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "feePct",
+        "fundCfa",
+        "currencies",
+        "lowStockTry",
+        "lowStockUsd",
+        "lowStockEur",
+        "lowStockUsdt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HackachTransfer": {
+      "title": "HackachTransfer",
+      "description": "Foreign currency supply batch sent via HACKACH.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cur": {
+          "type": "string",
+          "enum": ["TRY", "USD", "EUR", "USDT"],
+          "maxLength": 10
+        },
+        "cfa": {
+          "type": "number"
+        },
+        "amt": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "date",
+        "cur",
+        "cfa",
+        "amt",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Client money transfer transaction record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "refCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cur": {
+          "type": "string",
+          "enum": ["TRY", "USD", "EUR", "USDT"],
+          "maxLength": 10
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["depot", "recoit"],
+          "maxLength": 16
+        },
+        "client": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "benef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "way": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "benefAccount": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "paid": {
+          "type": "number"
+        },
+        "clientPaidCfa": {
+          "type": "number"
+        },
+        "clientPaymentStatus": {
+          "type": "string",
+          "enum": ["encaisse", "partiel", "credit"],
+          "maxLength": 16
+        },
+        "fee": {
+          "type": "number"
+        },
+        "feePct": {
+          "type": "number"
+        },
+        "sent": {
+          "type": "number"
+        },
+        "rate": {
+          "type": "number"
+        },
+        "recv": {
+          "type": "number"
+        },
+        "gain": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["attente", "paye"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "refCode",
+        "date",
+        "cur",
+        "mode",
+        "client",
+        "phone",
+        "benef",
+        "way",
+        "benefAccount",
+        "note",
+        "paid",
+        "clientPaidCfa",
+        "clientPaymentStatus",
+        "fee",
+        "feePct",
+        "sent",
+        "rate",
+        "recv",
+        "gain",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientContact": {
+      "title": "ClientContact",
+      "description": "Saved client and default payout recipient contact.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "defaultBenef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "defaultWay": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "defaultBenefAccount": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "phone",
+        "defaultBenef",
+        "defaultWay",
+        "defaultBenefAccount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operational expense in CFA (bank, mobile money, transfer fees).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["frais_transfert", "banque", "mobile_money", "autre"],
+          "maxLength": 32
+        },
+        "amountCfa": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "date",
+        "label",
+        "category",
+        "amountCfa",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private operator workspace settings and baseline fund."
+    },
+    "/users/{userId}/hackach/{hackachId}": {
+      "schema": { "$ref": "#/entities/HackachTransfer" },
+      "description": "HACKACH currency supply transfers owned by the operator."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Client money transfer transactions owned by the operator."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientContact" },
+      "description": "Saved client and beneficiary directory owned by the operator."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Operational CFA expenses owned by the operator."
+    }
+  }
+}

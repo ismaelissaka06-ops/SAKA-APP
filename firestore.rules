@@ -1,0 +1,267 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCurrency(cur) {
+      return cur is string && cur.size() <= 10 && cur in ['TRY', 'USD', 'EUR', 'USDT'];
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'feePct', 'fundCfa', 'currencies',
+        'lowStockTry', 'lowStockUsd', 'lowStockEur', 'lowStockUsdt',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'feePct', 'fundCfa', 'currencies',
+        'lowStockTry', 'lowStockUsd', 'lowStockEur', 'lowStockUsdt',
+        'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+      && data.displayName is string && data.displayName.size() <= 120
+      && data.feePct is number && data.feePct >= 0 && data.feePct < 100
+      && data.fundCfa is number && data.fundCfa >= -1000000000 && data.fundCfa <= 10000000000
+      && data.currencies is list && data.currencies.size() >= 1 && data.currencies.size() <= 8
+      && data.currencies[0] is string && data.currencies[0].size() <= 10
+      && data.lowStockTry is number && data.lowStockTry >= 0
+      && data.lowStockUsd is number && data.lowStockUsd >= 0
+      && data.lowStockEur is number && data.lowStockEur >= 0
+      && data.lowStockUsdt is number && data.lowStockUsdt >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidHackach(data, userId, hackachId) {
+      return data.keys().hasAll(['id', 'ownerId', 'date', 'cur', 'cfa', 'amt', 'note', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['id', 'ownerId', 'date', 'cur', 'cfa', 'amt', 'note', 'createdAt', 'updatedAt'])
+      && data.id == hackachId
+      && isValidId(data.id)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.date is string && data.date.size() >= 4 && data.date.size() <= 64
+      && isValidCurrency(data.cur)
+      && data.cfa is number && data.cfa > 0 && data.cfa <= 10000000000
+      && data.amt is number && data.amt > 0 && data.amt <= 1000000000
+      && data.note is string && data.note.size() <= 300
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, txId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'refCode', 'date', 'cur', 'mode', 'client', 'phone',
+        'benef', 'way', 'benefAccount', 'note', 'paid', 'clientPaidCfa',
+        'clientPaymentStatus', 'fee', 'feePct', 'sent', 'rate', 'recv',
+        'gain', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'refCode', 'date', 'cur', 'mode', 'client', 'phone',
+        'benef', 'way', 'benefAccount', 'note', 'paid', 'clientPaidCfa',
+        'clientPaymentStatus', 'fee', 'feePct', 'sent', 'rate', 'recv',
+        'gain', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.id == txId
+      && isValidId(data.id)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.refCode is string && data.refCode.size() >= 1 && data.refCode.size() <= 32
+      && data.date is string && data.date.size() >= 4 && data.date.size() <= 64
+      && isValidCurrency(data.cur)
+      && data.mode is string && data.mode.size() <= 16 && data.mode in ['depot', 'recoit']
+      && data.client is string && data.client.size() >= 1 && data.client.size() <= 120
+      && data.phone is string && data.phone.size() <= 40
+      && data.benef is string && data.benef.size() <= 120
+      && data.way is string && data.way.size() <= 80
+      && data.benefAccount is string && data.benefAccount.size() <= 120
+      && data.note is string && data.note.size() <= 300
+      && data.paid is number && data.paid >= 0 && data.paid <= 10000000000
+      && data.clientPaidCfa is number && data.clientPaidCfa >= 0 && data.clientPaidCfa <= 10000000000
+      && data.clientPaymentStatus is string && data.clientPaymentStatus.size() <= 16 && data.clientPaymentStatus in ['encaisse', 'partiel', 'credit']
+      && data.fee is number && data.fee >= 0 && data.fee <= 10000000000
+      && data.feePct is number && data.feePct >= 0 && data.feePct < 100
+      && data.sent is number && data.sent >= 0 && data.sent <= 10000000000
+      && data.rate is number && data.rate > 0 && data.rate <= 10000000
+      && data.recv is number && data.recv >= 0 && data.recv <= 1000000000
+      && data.gain is number && data.gain >= -1000000000 && data.gain <= 10000000000
+      && data.status is string && data.status.size() <= 16 && data.status in ['attente', 'paye']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data, userId, clientId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'name', 'phone', 'defaultBenef', 'defaultWay',
+        'defaultBenefAccount', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'name', 'phone', 'defaultBenef', 'defaultWay',
+        'defaultBenefAccount', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.id == clientId
+      && isValidId(data.id)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.phone is string && data.phone.size() <= 40
+      && data.defaultBenef is string && data.defaultBenef.size() <= 120
+      && data.defaultWay is string && data.defaultWay.size() <= 80
+      && data.defaultBenefAccount is string && data.defaultBenefAccount.size() <= 120
+      && data.notes is string && data.notes.size() <= 300
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, userId, expenseId) {
+      return data.keys().hasAll(['id', 'ownerId', 'date', 'label', 'category', 'amountCfa', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['id', 'ownerId', 'date', 'label', 'category', 'amountCfa', 'createdAt', 'updatedAt'])
+      && data.id == expenseId
+      && isValidId(data.id)
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.date is string && data.date.size() >= 4 && data.date.size() <= 64
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 160
+      && data.category is string && data.category.size() <= 32 && data.category in ['frais_transfert', 'banque', 'mobile_money', 'autre']
+      && data.amountCfa is number && data.amountCfa > 0 && data.amountCfa <= 10000000000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'feePct', 'fundCfa', 'currencies',
+          'lowStockTry', 'lowStockUsd', 'lowStockEur', 'lowStockUsdt', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /hackach/{hackachId} {
+        allow get: if isOwner(userId) && isValidId(hackachId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(hackachId)
+          && isValidHackach(incoming(), userId, hackachId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isValidId(hackachId)
+          && isValidHackach(incoming(), userId, hackachId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'cur', 'cfa', 'amt', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(hackachId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().refCode == existing().refCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['clientPaidCfa', 'clientPaymentStatus', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'date', 'cur', 'mode', 'client', 'phone', 'benef', 'way', 'benefAccount',
+              'note', 'paid', 'clientPaidCfa', 'clientPaymentStatus', 'fee', 'feePct',
+              'sent', 'rate', 'recv', 'gain', 'status', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(txId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /clients/{clientId} {
+        allow get: if isOwner(userId) && isValidId(clientId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(clientId)
+          && isValidClient(incoming(), userId, clientId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isValidId(clientId)
+          && isValidClient(incoming(), userId, clientId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'defaultBenef', 'defaultWay', 'defaultBenefAccount', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(clientId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(expenseId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming(), userId, expenseId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming(), userId, expenseId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'label', 'category', 'amountCfa', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(expenseId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

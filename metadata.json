@@ -1,0 +1,6 @@
+{
+  "name": "SAKA Transfert d'argent",
+  "description": "Gestion de caisse, taux HACKACH, transferts TRY/USD, clients et reçus WhatsApp avec synchronisation cloud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

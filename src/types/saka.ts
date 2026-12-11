@@ -1,0 +1,160 @@
+export type CurrencyCode = 'TRY' | 'USD' | 'EUR' | 'USDT';
+
+export type CalcMode = 'depot' | 'recoit';
+
+export type PayoutStatus = 'attente' | 'paye';
+
+export type ClientPaymentStatus = 'encaisse' | 'partiel' | 'credit';
+
+export type ExpenseCategory = 'frais_transfert' | 'banque' | 'mobile_money' | 'autre';
+
+export type LangCode = 'fr' | 'en';
+
+export type TabKey = 'calc' | 'rates' | 'journal' | 'clients';
+
+export interface WorkspaceSettings {
+  uid: string;
+  email: string;
+  displayName: string;
+  feePct: number;
+  fundCfa: number;
+  currencies: CurrencyCode[];
+  lowStockTry: number;
+  lowStockUsd: number;
+  lowStockEur: number;
+  lowStockUsdt: number;
+}
+
+export interface HackachTransfer {
+  id: string;
+  ownerId: string;
+  date: string;
+  cur: CurrencyCode;
+  cfa: number;
+  amt: number;
+  note: string;
+}
+
+export interface Transaction {
+  id: string;
+  ownerId: string;
+  refCode: string;
+  date: string;
+  cur: CurrencyCode;
+  mode: CalcMode;
+  client: string;
+  phone: string;
+  benef: string;
+  way: string;
+  benefAccount: string;
+  note: string;
+  paid: number;
+  clientPaidCfa: number;
+  clientPaymentStatus: ClientPaymentStatus;
+  fee: number;
+  feePct: number;
+  sent: number;
+  rate: number;
+  recv: number;
+  gain: number;
+  status: PayoutStatus;
+}
+
+export interface ClientContact {
+  id: string;
+  ownerId: string;
+  name: string;
+  phone: string;
+  defaultBenef: string;
+  defaultWay: string;
+  defaultBenefAccount: string;
+  notes: string;
+}
+
+export interface Expense {
+  id: string;
+  ownerId: string;
+  date: string;
+  label: string;
+  category: ExpenseCategory;
+  amountCfa: number;
+}
+
+export interface CalcState {
+  cur: CurrencyCode;
+  mode: CalcMode;
+  amount: number;
+  feeOverride: string;
+  rateMode: 'latest' | 'weighted';
+  clientPaymentStatus: ClientPaymentStatus;
+  clientPaidCfaInput: string;
+}
+
+export interface CalcResult {
+  err?: 'needRate' | 'typeAmt' | 'badFee';
+  cur: CurrencyCode;
+  feePct: number;
+  rate: number;
+  paid: number;
+  fee: number;
+  sent: number;
+  recv: number;
+  gain: number;
+}
+
+export interface LegacyBackupParsed {
+  version: number;
+  exportedAt?: string;
+  settings: {
+    feePct: number;
+    fundCfa: number;
+    currencies?: CurrencyCode[];
+  };
+  hackach: Array<{
+    id: string;
+    date: string;
+    cur: CurrencyCode;
+    cfa: number;
+    amt: number;
+    note: string;
+  }>;
+  transactions: Array<{
+    id: string;
+    refCode: string;
+    date: string;
+    cur: CurrencyCode;
+    mode: CalcMode;
+    client: string;
+    phone: string;
+    benef: string;
+    way: string;
+    benefAccount: string;
+    note: string;
+    paid: number;
+    clientPaidCfa: number;
+    clientPaymentStatus: ClientPaymentStatus;
+    fee: number;
+    feePct: number;
+    sent: number;
+    rate: number;
+    recv: number;
+    gain: number;
+    status: PayoutStatus;
+  }>;
+  clients: Array<{
+    id: string;
+    name: string;
+    phone: string;
+    defaultBenef: string;
+    defaultWay: string;
+    defaultBenefAccount: string;
+    notes: string;
+  }>;
+  expenses: Array<{
+    id: string;
+    date: string;
+    label: string;
+    category: ExpenseCategory;
+    amountCfa: number;
+  }>;
+}
