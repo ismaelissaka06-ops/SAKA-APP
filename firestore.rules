@@ -54,6 +54,7 @@ service cloud.firestore {
         'rateModeTry', 'rateModeUsd', 'rateModeEur', 'rateModeUsdt',
         'manualRateTry', 'manualRateUsd', 'manualRateEur', 'manualRateUsdt',
         'stockOffsetTry', 'stockOffsetUsd', 'stockOffsetEur', 'stockOffsetUsdt',
+        'inRateTry', 'inRateUsd', 'inRateEur', 'inRateUsdt',
         'createdAt', 'updatedAt'
       ])
       && data.uid == userId
@@ -80,6 +81,10 @@ service cloud.firestore {
       && isValidStockOffsetField(data, 'stockOffsetUsd')
       && isValidStockOffsetField(data, 'stockOffsetEur')
       && isValidStockOffsetField(data, 'stockOffsetUsdt')
+      && isValidManualRateField(data, 'inRateTry')
+      && isValidManualRateField(data, 'inRateUsd')
+      && isValidManualRateField(data, 'inRateEur')
+      && isValidManualRateField(data, 'inRateUsdt')
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -108,7 +113,7 @@ service cloud.firestore {
         'gain', 'status', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'id', 'ownerId', 'refCode', 'date', 'cur', 'mode', 'client', 'phone',
+        'id', 'ownerId', 'refCode', 'date', 'direction', 'cur', 'mode', 'client', 'phone',
         'benef', 'way', 'benefAccount', 'note', 'paid', 'clientPaidCfa',
         'clientPaymentStatus', 'fee', 'feePct', 'sent', 'rate', 'recv',
         'gain', 'status', 'createdAt', 'updatedAt'
@@ -119,6 +124,7 @@ service cloud.firestore {
       && data.ownerId == request.auth.uid
       && data.refCode is string && data.refCode.size() >= 1 && data.refCode.size() <= 32
       && data.date is string && data.date.size() >= 4 && data.date.size() <= 64
+      && (!('direction' in data) || (data.direction is string && data.direction.size() <= 16 && data.direction in ['cfa_to_fx', 'fx_to_cfa']))
       && isValidCurrency(data.cur)
       && data.mode is string && data.mode.size() <= 16 && data.mode in ['depot', 'recoit']
       && data.client is string && data.client.size() >= 1 && data.client.size() <= 120
@@ -199,6 +205,7 @@ service cloud.firestore {
           'rateModeTry', 'rateModeUsd', 'rateModeEur', 'rateModeUsdt',
           'manualRateTry', 'manualRateUsd', 'manualRateEur', 'manualRateUsdt',
           'stockOffsetTry', 'stockOffsetUsd', 'stockOffsetEur', 'stockOffsetUsdt',
+          'inRateTry', 'inRateUsd', 'inRateEur', 'inRateUsdt',
           'updatedAt'
         ]);
       allow delete: if false;
@@ -244,7 +251,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['clientPaidCfa', 'clientPaymentStatus', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly([
-              'date', 'cur', 'mode', 'client', 'phone', 'benef', 'way', 'benefAccount',
+              'date', 'direction', 'cur', 'mode', 'client', 'phone', 'benef', 'way', 'benefAccount',
               'note', 'paid', 'clientPaidCfa', 'clientPaymentStatus', 'fee', 'feePct',
               'sent', 'rate', 'recv', 'gain', 'status', 'updatedAt'
             ])

@@ -12,6 +12,7 @@ import type {
   PayoutStatus,
   RateMode,
   Transaction,
+  TransferDirection,
   WorkspaceSettings,
 } from '../types/saka';
 
@@ -120,12 +121,23 @@ export function getStockOffset(settings: WorkspaceSettings, cur: CurrencyCode): 
   return parseNum(settings.stockOffsetTry);
 }
 
+export function getInboundRate(settings: WorkspaceSettings, cur: CurrencyCode): number {
+  if (cur === 'USD') return parseNum(settings.inRateUsd);
+  if (cur === 'EUR') return parseNum(settings.inRateEur);
+  if (cur === 'USDT') return parseNum(settings.inRateUsdt);
+  return parseNum(settings.inRateTry);
+}
+
 export function getEffectiveRate(
   hackach: HackachTransfer[],
   settings: WorkspaceSettings,
   cur: CurrencyCode,
-  rateSource: 'latest' | 'weighted' = 'latest'
+  rateSource: 'latest' | 'weighted' = 'latest',
+  direction: TransferDirection = 'cfa_to_fx'
 ): number {
+  if (direction === 'fx_to_cfa') {
+    return getInboundRate(settings, cur);
+  }
   if (getRateMode(settings, cur) === 'manual') {
     const manual = getManualRate(settings, cur);
     if (manual > 0) return manual;
@@ -143,10 +155,13 @@ export function stockOf(
   const bought = hackach
     .filter((h) => h.cur === cur)
     .reduce((s, h) => s + parseNum(h.amt), 0);
-  const sold = transactions
+  const deltaTx = transactions
     .filter((t) => t.cur === cur)
-    .reduce((s, t) => s + parseNum(t.recv), 0);
-  return bought - sold;
+    .reduce(
+      (s, t) => s + (t.direction === 'fx_to_cfa' ? parseNum(t.recv) : -parseNum(t.recv)),
+      0
+    );
+  return bought + deltaTx;
 }
 
 export function getEffectiveStock(
@@ -164,31 +179,36 @@ export function cashCfa(
   hackach: HackachTransfer[],
   expenses: Expense[]
 ): number {
-  const collected = transactions.reduce(
-    (s, t) => s + parseNum(t.clientPaidCfa ?? t.paid),
+  const deltaTx = transactions.reduce(
+    (s, t) =>
+      s +
+      (t.direction === 'fx_to_cfa'
+        ? -parseNum(t.sent)
+        : parseNum(t.clientPaidCfa ?? t.paid)),
     0
   );
   const sentToHackach = hackach.reduce((s, h) => s + parseNum(h.cfa), 0);
   const spent = expenses.reduce((s, e) => s + parseNum(e.amountCfa), 0);
-  return parseNum(fundCfa) + collected - sentToHackach - spent;
+  return parseNum(fundCfa) + deltaTx - sentToHackach - spent;
 }
 
 export function computeTransfer(params: {
+  direction?: TransferDirection;
   cur: CurrencyCode;
   mode: CalcMode;
   amount: number;
   feePct: number;
   rate: number;
 }): CalcResult {
-  const { cur, mode, amount, feePct, rate } = params;
+  const { direction = 'cfa_to_fx', cur, mode, amount, feePct, rate } = params;
   if (!rate || rate <= 0) {
-    return { err: 'needRate', cur, feePct, rate: 0, paid: 0, fee: 0, sent: 0, recv: 0, gain: 0 };
+    return { err: 'needRate', direction, cur, feePct, rate: 0, paid: 0, fee: 0, sent: 0, recv: 0, gain: 0 };
   }
   if (!Number.isFinite(feePct) || feePct < 0 || feePct >= 100) {
-    return { err: 'badFee', cur, feePct, rate, paid: 0, fee: 0, sent: 0, recv: 0, gain: 0 };
+    return { err: 'badFee', direction, cur, feePct, rate, paid: 0, fee: 0, sent: 0, recv: 0, gain: 0 };
   }
   if (!Number.isFinite(amount) || amount <= 0) {
-    return { err: 'typeAmt', cur, feePct, rate, paid: 0, fee: 0, sent: 0, recv: 0, gain: 0 };
+    return { err: 'typeAmt', direction, cur, feePct, rate, paid: 0, fee: 0, sent: 0, recv: 0, gain: 0 };
   }
 
   const p = feePct / 100;
@@ -197,7 +217,19 @@ export function computeTransfer(params: {
   let sent: number;
   let recv: number;
 
-  if (mode === 'recoit') {
+  if (direction === 'fx_to_cfa') {
+    if (mode === 'recoit') {
+      sent = Math.round(amount);
+      paid = Math.round(sent / (1 - p));
+      fee = paid - sent;
+      recv = Math.round((paid / rate) * 100) / 100;
+    } else {
+      recv = Math.round(amount * 100) / 100;
+      paid = Math.round(recv * rate);
+      fee = Math.round(paid * p);
+      sent = paid - fee;
+    }
+  } else if (mode === 'recoit') {
     recv = Math.round(amount * 100) / 100;
     sent = Math.round(recv * rate);
     paid = Math.round(sent / (1 - p));
@@ -210,6 +242,7 @@ export function computeTransfer(params: {
   }
 
   return {
+    direction,
     cur,
     feePct,
     rate,
@@ -225,6 +258,7 @@ export function buildReceiptText(
   tx: {
     refCode?: string;
     date: string;
+    direction?: TransferDirection;
     client?: string;
     benef?: string;
     way?: string;
@@ -242,9 +276,10 @@ export function buildReceiptText(
   lang: LangCode
 ): string {
   const dict = TEXTS[lang];
+  const isReverse = tx.direction === 'fx_to_cfa';
   const paid = parseNum(tx.paid);
   const collected = tx.clientPaidCfa !== undefined ? parseNum(tx.clientPaidCfa) : paid;
-  const due = Math.max(0, paid - collected);
+  const due = isReverse ? 0 : Math.max(0, paid - collected);
 
   return [
     dict.rec,
@@ -255,13 +290,18 @@ export function buildReceiptText(
     tx.way?.trim()
       ? `${dict.recWay} : ${tx.way.trim()}${tx.benefAccount?.trim() ? ` (${tx.benefAccount.trim()})` : ''}`
       : '',
-    `${dict.recTotal} : ${formatCfa(paid, lang)}`,
+    isReverse
+      ? `${dict.clientSends} : ${formatFx(tx.recv, tx.cur, lang)}`
+      : `${dict.recTotal} : ${formatCfa(paid, lang)}`,
     due > 0 ? `${dict.recCollected} : ${formatCfa(collected, lang)}` : '',
     due > 0 ? `${dict.recDue} : ${formatCfa(due, lang)}` : '',
+    isReverse ? `${dict.grossValueCfa} : ${formatCfa(paid, lang)}` : '',
     `${dict.recFee} (${tx.feePct.toLocaleString(getLocale(lang))} %) : ${formatCfa(tx.fee, lang)}`,
-    `${dict.recSent} : ${formatCfa(tx.sent, lang)}`,
+    !isReverse ? `${dict.recSent} : ${formatCfa(tx.sent, lang)}` : '',
     `${dict.rateIs} : 1 ${SYMBOLS[tx.cur]} = ${formatRate(tx.rate, lang)} CFA`,
-    `${dict.recGets} : ${formatFx(tx.recv, tx.cur, lang)}`,
+    isReverse
+      ? `${dict.recGets} : ${formatCfa(tx.sent, lang)}`
+      : `${dict.recGets} : ${formatFx(tx.recv, tx.cur, lang)}`,
     tx.status ? `${dict.status} : ${tx.status === 'paye' ? dict.paid : dict.wait}` : '',
   ]
     .filter(Boolean)
@@ -278,6 +318,7 @@ export function downloadPngReceipt(
   tx: {
     refCode: string;
     date: string;
+    direction?: TransferDirection;
     client: string;
     benef: string;
     way: string;
@@ -295,6 +336,7 @@ export function downloadPngReceipt(
   lang: LangCode
 ): void {
   const dict = TEXTS[lang];
+  const isReverse = tx.direction === 'fx_to_cfa';
   const canvas = document.createElement('canvas');
   canvas.width = 900;
   canvas.height = 1120;
@@ -332,7 +374,11 @@ export function downloadPngReceipt(
 
   ctx.fillStyle = '#86a0ff';
   ctx.font = 'bold 64px sans-serif';
-  ctx.fillText(formatFx(tx.recv, tx.cur, lang), 78, 376);
+  ctx.fillText(
+    isReverse ? formatCfa(tx.sent, lang) : formatFx(tx.recv, tx.cur, lang),
+    78,
+    376
+  );
 
   ctx.fillStyle = '#9ba2c0';
   ctx.font = '500 22px sans-serif';
@@ -342,7 +388,7 @@ export function downloadPngReceipt(
     420
   );
 
-  const due = Math.max(0, tx.paid - tx.clientPaidCfa);
+  const due = isReverse ? 0 : Math.max(0, tx.paid - tx.clientPaidCfa);
   const rows: Array<[string, string, string?]> = [
     [dict.client, tx.client || '—'],
     [dict.benef, tx.benef || '—'],
@@ -350,7 +396,10 @@ export function downloadPngReceipt(
       dict.recWay,
       [tx.way, tx.benefAccount].filter(Boolean).join(' · ') || '—',
     ],
-    [dict.recTotal, formatCfa(tx.paid, lang)],
+    [
+      isReverse ? dict.clientSends : dict.recTotal,
+      isReverse ? formatFx(tx.recv, tx.cur, lang) : formatCfa(tx.paid, lang),
+    ],
     ...(due > 0
       ? ([
           [dict.recCollected, formatCfa(tx.clientPaidCfa, lang)],
@@ -358,7 +407,7 @@ export function downloadPngReceipt(
         ] as Array<[string, string, string?]>)
       : []),
     [`${dict.recFee} (${tx.feePct}%)`, formatCfa(tx.fee, lang), '#ffa65a'],
-    [dict.recSent, formatCfa(tx.sent, lang)],
+    [isReverse ? dict.grossValueCfa : dict.recSent, formatCfa(isReverse ? tx.paid : tx.sent, lang)],
     [
       dict.status,
       tx.status === 'paye' ? dict.paid : dict.wait,
@@ -466,6 +515,7 @@ export function parseSakaBackup(rawJson: string): LegacyBackupParsed {
             ? x.refCode.trim().slice(0, 32)
             : `SAKA-IMP-${String(idx + 1).padStart(3, '0')}`,
         date: typeof x.date === 'string' && x.date ? x.date.slice(0, 64) : new Date().toISOString(),
+        direction: x.direction === 'fx_to_cfa' ? ('fx_to_cfa' as TransferDirection) : ('cfa_to_fx' as TransferDirection),
         cur: normalizeCurrency(x.cur),
         mode,
         client:

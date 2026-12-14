@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownUp,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -9,6 +10,7 @@ import {
   Download,
   Maximize2,
   MessageCircle,
+  Pencil,
   X,
 } from 'lucide-react';
 import { useSaka } from '../context/SakaContext';
@@ -27,8 +29,31 @@ import {
   getRateMode,
   parseNum,
 } from '../lib/sakaMath';
-import type { ClientPaymentStatus, CurrencyCode, PayoutStatus } from '../types/saka';
+import type {
+  ClientPaymentStatus,
+  CurrencyCode,
+  PayoutStatus,
+  TransferDirection,
+  WorkspaceSettings,
+} from '../types/saka';
 import { SakaAnimatedBrand } from './TopBar';
+
+function quickRatePatch(
+  cur: CurrencyCode,
+  direction: TransferDirection,
+  rate: number
+): Partial<WorkspaceSettings> {
+  if (direction === 'fx_to_cfa') {
+    if (cur === 'USD') return { inRateUsd: rate };
+    if (cur === 'EUR') return { inRateEur: rate };
+    if (cur === 'USDT') return { inRateUsdt: rate };
+    return { inRateTry: rate };
+  }
+  if (cur === 'USD') return { rateModeUsd: 'manual', manualRateUsd: rate };
+  if (cur === 'EUR') return { rateModeEur: 'manual', manualRateEur: rate };
+  if (cur === 'USDT') return { rateModeUsdt: 'manual', manualRateUsdt: rate };
+  return { rateModeTry: 'manual', manualRateTry: rate };
+}
 
 export function CalculatorView() {
   const {
@@ -39,6 +64,7 @@ export function CalculatorView() {
     clients,
     calc,
     setCalc,
+    updateSettings,
     addTransaction,
     txDraftContact,
     clearTxDraftContact,
@@ -58,6 +84,9 @@ export function CalculatorView() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [screenModalOpen, setScreenModalOpen] = useState(false);
 
+  const [quickRateEditing, setQuickRateEditing] = useState(false);
+  const [quickRateInput, setQuickRateInput] = useState('');
+
   useEffect(() => {
     if (txDraftContact) {
       setClientName(txDraftContact.client);
@@ -73,12 +102,19 @@ export function CalculatorView() {
     ? settings.currencies
     : (['TRY', 'USD'] as CurrencyCode[]);
 
+  const direction: TransferDirection = calc.direction || 'cfa_to_fx';
+  const isReverse = direction === 'fx_to_cfa';
   const rateMode = getRateMode(settings, calc.cur);
 
   const effectiveRate = useMemo(
-    () => getEffectiveRate(hackach, settings, calc.cur, calc.rateMode),
-    [hackach, settings, calc.cur, calc.rateMode]
+    () => getEffectiveRate(hackach, settings, calc.cur, calc.rateMode, direction),
+    [hackach, settings, calc.cur, calc.rateMode, direction]
   );
+
+  useEffect(() => {
+    setQuickRateEditing(false);
+    setQuickRateInput('');
+  }, [calc.cur, direction]);
 
   const effectiveFeePct = useMemo(() => {
     if (calc.feeOverride.trim() !== '') {
@@ -90,13 +126,14 @@ export function CalculatorView() {
   const result = useMemo(
     () =>
       computeTransfer({
+        direction,
         cur: calc.cur,
         mode: calc.mode,
         amount: calc.amount,
         feePct: effectiveFeePct,
         rate: effectiveRate,
       }),
-    [calc.cur, calc.mode, calc.amount, effectiveFeePct, effectiveRate]
+    [direction, calc.cur, calc.mode, calc.amount, effectiveFeePct, effectiveRate]
   );
 
   const currentStock = getEffectiveStock(hackach, transactions, settings, calc.cur);
@@ -105,17 +142,18 @@ export function CalculatorView() {
 
   const clientPaidCfa = useMemo(() => {
     if (result.err) return 0;
+    if (isReverse) return result.paid;
     if (calc.clientPaymentStatus === 'encaisse') return result.paid;
     if (calc.clientPaymentStatus === 'credit') return 0;
     return Math.min(result.paid, Math.max(0, Math.round(parseNum(calc.clientPaidCfaInput))));
-  }, [calc.clientPaymentStatus, calc.clientPaidCfaInput, result]);
+  }, [isReverse, calc.clientPaymentStatus, calc.clientPaidCfaInput, result]);
 
-  const remainingDue = Math.max(0, result.paid - clientPaidCfa);
+  const remainingDue = isReverse ? 0 : Math.max(0, result.paid - clientPaidCfa);
 
   const hasActiveAdvanced =
     calc.feeOverride.trim() !== '' ||
-    calc.clientPaymentStatus !== 'encaisse' ||
-    calc.rateMode === 'weighted';
+    (!isReverse && calc.clientPaymentStatus !== 'encaisse') ||
+    (!isReverse && calc.rateMode === 'weighted');
 
   const matchingClients = useMemo(() => {
     const q = clientName.trim().toLowerCase();
@@ -136,23 +174,57 @@ export function CalculatorView() {
   };
 
   const quickPresets = useMemo(() => {
+    if (isReverse) {
+      if (calc.mode === 'recoit') {
+        return [50000, 100000, 250000, 500000];
+      }
+      if (calc.cur === 'TRY') return [1000, 5000, 10000, 20000];
+      return [100, 250, 500, 1000];
+    }
     if (calc.mode === 'depot') {
       return [50000, 100000, 250000, 500000, 1000000];
     }
     if (calc.cur === 'TRY') return [1000, 5000, 10000, 20000];
     return [100, 250, 500, 1000];
-  }, [calc.mode, calc.cur]);
+  }, [isReverse, calc.mode, calc.cur]);
+
+  const handleDirectionChange = (nextDir: TransferDirection) => {
+    if (nextDir === direction) return;
+    setCalc((prev) => {
+      let nextAmount = prev.amount;
+      if (nextDir === 'fx_to_cfa') {
+        nextAmount = prev.mode === 'depot' ? (prev.cur === 'TRY' ? 5000 : 200) : 100000;
+      } else {
+        nextAmount = prev.mode === 'depot' ? 100000 : prev.cur === 'TRY' ? 5000 : 250;
+      }
+      return {
+        ...prev,
+        direction: nextDir,
+        amount: nextAmount,
+      };
+    });
+  };
+
+  const handleSaveQuickRate = async () => {
+    const val = parseNum(quickRateInput);
+    if (val <= 0) return;
+    await updateSettings(quickRatePatch(calc.cur, direction, val));
+    setQuickRateEditing(false);
+  };
 
   const handleSaveTx = async (e: React.FormEvent) => {
     e.preventDefault();
     if (result.err) {
-      showFlash(dict[result.err], true);
+      const errMsg =
+        result.err === 'needRate' && isReverse ? dict.needInRate : dict[result.err];
+      showFlash(errMsg, true);
       return;
     }
     if (!clientName.trim()) return;
 
     const saved = await addTransaction({
       date: new Date().toISOString(),
+      direction,
       cur: result.cur,
       mode: calc.mode,
       client: clientName.trim(),
@@ -163,7 +235,7 @@ export function CalculatorView() {
       note: note.trim(),
       paid: result.paid,
       clientPaidCfa,
-      clientPaymentStatus: calc.clientPaymentStatus,
+      clientPaymentStatus: isReverse ? 'encaisse' : calc.clientPaymentStatus,
       fee: result.fee,
       feePct: result.feePct,
       sent: result.sent,
@@ -174,7 +246,12 @@ export function CalculatorView() {
     });
 
     setLastSavedRef(saved.refCode);
-    showFlash(dict.saved(saved.refCode, formatCfa(saved.paid, lang)));
+    showFlash(
+      dict.saved(
+        saved.refCode,
+        isReverse ? formatFx(saved.recv, saved.cur, lang) : formatCfa(saved.paid, lang)
+      )
+    );
     setClientName('');
     setPhone('');
     setBenef('');
@@ -192,6 +269,7 @@ export function CalculatorView() {
   const currentReceiptData = () => ({
     refCode: lastSavedRef,
     date: new Date().toISOString(),
+    direction,
     client: clientName.trim(),
     benef: benef.trim(),
     way: way.trim(),
@@ -209,7 +287,9 @@ export function CalculatorView() {
 
   const handleCopyReceipt = async () => {
     if (result.err) {
-      showFlash(dict[result.err], true);
+      const errMsg =
+        result.err === 'needRate' && isReverse ? dict.needInRate : dict[result.err];
+      showFlash(errMsg, true);
       return;
     }
     const text = buildReceiptText(currentReceiptData(), lang);
@@ -225,7 +305,9 @@ export function CalculatorView() {
 
   const handleWhatsApp = () => {
     if (result.err) {
-      showFlash(dict[result.err], true);
+      const errMsg =
+        result.err === 'needRate' && isReverse ? dict.needInRate : dict[result.err];
+      showFlash(errMsg, true);
       return;
     }
     const text = buildReceiptText(currentReceiptData(), lang);
@@ -241,22 +323,76 @@ export function CalculatorView() {
 
   const handleDownloadPng = () => {
     if (result.err) {
-      showFlash(dict[result.err], true);
+      const errMsg =
+        result.err === 'needRate' && isReverse ? dict.needInRate : dict[result.err];
+      showFlash(errMsg, true);
       return;
     }
     downloadPngReceipt(currentReceiptData(), lang);
   };
 
   const quoteTimestamp = formatDateTime(new Date().toISOString(), lang);
+  const clientSendDisplay = isReverse
+    ? formatFx(result.recv, result.cur, lang)
+    : formatCfa(result.paid, lang);
+  const recipientGetDisplay = isReverse
+    ? formatCfa(result.sent, lang)
+    : formatFx(result.recv, result.cur, lang);
+
+  const amountLabel = isReverse
+    ? calc.mode === 'depot'
+      ? `${dict.amtDepotFx} (${sym})`
+      : dict.amtRecoitCfa
+    : calc.mode === 'depot'
+      ? dict.amtDepot
+      : `${dict.amtRecoit} (${sym})`;
+
+  const errText = result.err
+    ? result.err === 'needRate' && isReverse
+      ? dict.needInRate
+      : dict[result.err]
+    : '';
 
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Calculation Controls */}
         <div className="lg:col-span-5 space-y-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm p-4 sm:p-5 shadow-sm">
+          {/* Direction Selector */}
           <div>
             <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-              {dict.recvCur}
+              {dict.transferDir}
+            </span>
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-950 p-1 border border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => handleDirectionChange('cfa_to_fx')}
+                className={`min-h-[42px] px-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  !isReverse
+                    ? 'bg-[#c4123e] text-white shadow-xs'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800'
+                }`}
+              >
+                {dict.dirCfaToFx(sym, calc.cur)}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDirectionChange('fx_to_cfa')}
+                className={`min-h-[42px] px-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  isReverse
+                    ? 'bg-[#2347d6] text-white shadow-xs'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800'
+                }`}
+              >
+                {dict.dirFxToCfa(sym, calc.cur)}
+              </button>
+            </div>
+          </div>
+
+          {/* Currency Selector */}
+          <div>
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+              {isReverse ? dict.srcCur : dict.recvCur}
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-950 p-1 border border-slate-200 dark:border-slate-800">
               {activeCurrencies.map((c) => {
@@ -270,11 +406,17 @@ export function CalculatorView() {
                         ...prev,
                         cur: c,
                         amount:
-                          prev.mode === 'recoit'
-                            ? c === 'TRY'
-                              ? 5000
-                              : 250
-                            : prev.amount,
+                          prev.direction === 'fx_to_cfa'
+                            ? prev.mode === 'depot'
+                              ? c === 'TRY'
+                                ? 5000
+                                : 200
+                              : prev.amount
+                            : prev.mode === 'recoit'
+                              ? c === 'TRY'
+                                ? 5000
+                                : 250
+                              : prev.amount,
                       }))
                     }
                     className={`min-h-[42px] px-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
@@ -290,6 +432,76 @@ export function CalculatorView() {
             </div>
           </div>
 
+          {/* Active Rate Quick Bar (especially useful for separate FX -> CFA rate) */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+              <span className="font-medium">
+                {isReverse ? dict.inRateLabel : dict.hkRate} :{' '}
+              </span>
+              <strong
+                className={
+                  effectiveRate > 0
+                    ? 'text-slate-900 dark:text-white'
+                    : 'text-rose-600 dark:text-rose-400'
+                }
+              >
+                {effectiveRate > 0
+                  ? `1 ${sym} = ${formatRate(effectiveRate, lang)} CFA`
+                  : dict.noRate}
+              </strong>
+            </div>
+
+            {quickRateEditing ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  inputMode="decimal"
+                  value={quickRateInput}
+                  onChange={(e) => setQuickRateInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveQuickRate();
+                    }
+                  }}
+                  placeholder={effectiveRate > 0 ? String(effectiveRate).replace('.', ',') : '11,5'}
+                  autoFocus
+                  className="w-24 min-h-[34px] px-2 rounded-lg border-2 border-[#2347d6] bg-white dark:bg-slate-900 text-xs font-bold tabular-nums"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleSaveQuickRate()}
+                  aria-label={dict.save}
+                  className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg bg-[#2347d6] text-white cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickRateEditing(false)}
+                  aria-label={dict.cancel}
+                  className="min-h-[34px] min-w-[30px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickRateInput(
+                    effectiveRate > 0 ? String(effectiveRate).replace('.', ',') : ''
+                  );
+                  setQuickRateEditing(true);
+                }}
+                className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 hover:border-[#2347d6] cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>{dict.edit}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Calculation Mode */}
           <div>
             <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
               {dict.startFrom}
@@ -301,7 +513,14 @@ export function CalculatorView() {
                   setCalc((prev) => ({
                     ...prev,
                     mode: 'depot',
-                    amount: prev.mode === 'depot' ? prev.amount : 100000,
+                    amount:
+                      prev.mode === 'depot'
+                        ? prev.amount
+                        : isReverse
+                          ? prev.cur === 'TRY'
+                            ? 5000
+                            : 200
+                          : 100000,
                   }))
                 }
                 className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold leading-tight transition-colors cursor-pointer ${
@@ -321,9 +540,11 @@ export function CalculatorView() {
                     amount:
                       prev.mode === 'recoit'
                         ? prev.amount
-                        : prev.cur === 'TRY'
-                          ? 5000
-                          : 250,
+                        : isReverse
+                          ? 100000
+                          : prev.cur === 'TRY'
+                            ? 5000
+                            : 250,
                   }))
                 }
                 className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold leading-tight transition-colors cursor-pointer ${
@@ -342,7 +563,7 @@ export function CalculatorView() {
               htmlFor="calcAmount"
               className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
             >
-              {calc.mode === 'depot' ? dict.amtDepot : `${dict.amtRecoit} (${sym})`}
+              {amountLabel}
             </label>
             <input
               id="calcAmount"
@@ -354,17 +575,22 @@ export function CalculatorView() {
               className="w-full min-h-[60px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums"
             />
             <div className="flex flex-wrap gap-1.5 mt-2.5">
-              {quickPresets.map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setCalc((prev) => ({ ...prev, amount: val }))}
-                  className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-blue-500 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums cursor-pointer"
-                >
-                  {val.toLocaleString(locale)}
-                  {calc.mode === 'depot' ? '' : ` ${sym}`}
-                </button>
-              ))}
+              {quickPresets.map((val) => {
+                const showFxUnit =
+                  (isReverse && calc.mode === 'depot') ||
+                  (!isReverse && calc.mode === 'recoit');
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setCalc((prev) => ({ ...prev, amount: val }))}
+                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-blue-500 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums cursor-pointer"
+                  >
+                    {val.toLocaleString(locale)}
+                    {showFxUnit ? ` ${sym}` : ''}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -409,7 +635,7 @@ export function CalculatorView() {
                       className="w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
                     />
                   </div>
-                  {rateMode === 'auto' && (
+                  {!isReverse && rateMode === 'auto' && (
                     <div>
                       <label
                         htmlFor="rateSource"
@@ -435,66 +661,72 @@ export function CalculatorView() {
                   )}
                 </div>
 
-                <div>
-                  <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-                    {dict.clientPayMode}
-                  </span>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        ['encaisse', dict.payFull],
-                        ['partiel', dict.payPartial],
-                        ['credit', dict.payCredit],
-                      ] as Array<[ClientPaymentStatus, string]>
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() =>
-                          setCalc((prev) => ({
-                            ...prev,
-                            clientPaymentStatus: key,
-                          }))
-                        }
-                        className={`min-h-[40px] px-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                          calc.clientPaymentStatus === key
-                            ? 'border-[#2347d6] bg-blue-50 dark:bg-blue-950/60 text-[#2347d6] dark:text-blue-300'
-                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  {calc.clientPaymentStatus === 'partiel' && (
-                    <div className="mt-2">
-                      <label
-                        htmlFor="partialPaid"
-                        className="block text-xs text-slate-500 dark:text-slate-400 mb-1"
-                      >
-                        {dict.paidNowCfa}
-                      </label>
-                      <input
-                        id="partialPaid"
-                        inputMode="decimal"
-                        value={calc.clientPaidCfaInput}
-                        onChange={(e) =>
-                          setCalc((prev) => ({ ...prev, clientPaidCfaInput: e.target.value }))
-                        }
-                        placeholder="50000"
-                        className="w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
-                      />
+                {!isReverse && (
+                  <div>
+                    <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                      {dict.clientPayMode}
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          ['encaisse', dict.payFull],
+                          ['partiel', dict.payPartial],
+                          ['credit', dict.payCredit],
+                        ] as Array<[ClientPaymentStatus, string]>
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() =>
+                            setCalc((prev) => ({
+                              ...prev,
+                              clientPaymentStatus: key,
+                            }))
+                          }
+                          className={`min-h-[40px] px-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                            calc.clientPaymentStatus === key
+                              ? 'border-[#2347d6] bg-blue-50 dark:bg-blue-950/60 text-[#2347d6] dark:text-blue-300'
+                              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                  )}
-                </div>
+                    {calc.clientPaymentStatus === 'partiel' && (
+                      <div className="mt-2">
+                        <label
+                          htmlFor="partialPaid"
+                          className="block text-xs text-slate-500 dark:text-slate-400 mb-1"
+                        >
+                          {dict.paidNowCfa}
+                        </label>
+                        <input
+                          id="partialPaid"
+                          inputMode="decimal"
+                          value={calc.clientPaidCfaInput}
+                          onChange={(e) =>
+                            setCalc((prev) => ({ ...prev, clientPaidCfaInput: e.target.value }))
+                          }
+                          placeholder="50000"
+                          className="w-full min-h-[42px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed m-0">
-            {calc.mode === 'depot'
-              ? dict.fDepot(effectiveFeePct.toLocaleString(locale))
-              : dict.fRecoit(effectiveFeePct.toLocaleString(locale))}
+            {isReverse
+              ? calc.mode === 'depot'
+                ? dict.fDepotFxToCfa(effectiveFeePct.toLocaleString(locale))
+                : dict.fRecoitFxToCfa(effectiveFeePct.toLocaleString(locale))
+              : calc.mode === 'depot'
+                ? dict.fDepot(effectiveFeePct.toLocaleString(locale))
+                : dict.fRecoit(effectiveFeePct.toLocaleString(locale))}
           </p>
         </div>
 
@@ -536,7 +768,7 @@ export function CalculatorView() {
 
               {result.err ? (
                 <div className="py-6 text-center text-sm text-rose-300 font-medium">
-                  {dict[result.err]}
+                  {errText}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4">
@@ -545,7 +777,7 @@ export function CalculatorView() {
                       {dict.clientSends}
                     </div>
                     <div className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums mt-1 truncate">
-                      {formatCfa(result.paid, lang)}
+                      {clientSendDisplay}
                     </div>
                   </div>
                   <div className="rounded-xl bg-white text-slate-900 p-4">
@@ -554,14 +786,14 @@ export function CalculatorView() {
                       <ArrowDownUp className="w-3.5 h-3.5 text-[#2347d6]" />
                     </div>
                     <div className="font-display text-2xl sm:text-3xl font-bold text-[#2347d6] tabular-nums mt-1 truncate">
-                      {formatFx(result.recv, result.cur, lang)}
+                      {recipientGetDisplay}
                     </div>
                   </div>
                 </div>
               )}
             </div>
 
-            {!result.err && result.recv > currentStock && (
+            {!result.err && !isReverse && result.recv > currentStock && (
               <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-semibold flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{dict.low(formatFx(currentStock, result.cur, lang))}</span>
@@ -573,7 +805,12 @@ export function CalculatorView() {
               <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-sm">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   {dict.internalDetails} · 1 {sym} = {formatRate(result.rate, lang)} CFA (
-                  {rateMode === 'manual' ? dict.rateManual : dict.rateAuto})
+                  {isReverse
+                    ? dict.inRateShort
+                    : rateMode === 'manual'
+                      ? dict.rateManual
+                      : dict.rateAuto}
+                  )
                 </div>
                 <div className="flex justify-between gap-3 py-1">
                   <span className="text-slate-600 dark:text-slate-400">
@@ -584,9 +821,11 @@ export function CalculatorView() {
                   </span>
                 </div>
                 <div className="flex justify-between gap-3 py-1">
-                  <span className="text-slate-600 dark:text-slate-400">{dict.conv}</span>
+                  <span className="text-slate-600 dark:text-slate-400">
+                    {isReverse ? dict.grossValueCfa : dict.conv}
+                  </span>
                   <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
-                    {formatCfa(result.sent, lang)}
+                    {formatCfa(isReverse ? result.paid : result.sent, lang)}
                   </span>
                 </div>
                 {remainingDue > 0 && (
@@ -705,10 +944,12 @@ export function CalculatorView() {
                 className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
               />
               <datalist id="saka-ways">
+                <option value="Wave" />
+                <option value="Orange Money" />
+                <option value="MTN Money" />
                 <option value="IBAN" />
                 <option value="Papara" />
                 <option value="Cash" />
-                <option value="Mobile money" />
                 <option value="Ziraat" />
               </datalist>
             </div>
@@ -725,7 +966,7 @@ export function CalculatorView() {
                 value={benefAccount}
                 onChange={(e) => setBenefAccount(e.target.value)}
                 maxLength={120}
-                placeholder="TR00..."
+                placeholder={isReverse ? '+225 07...' : 'TR00...'}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
               />
             </div>
@@ -854,7 +1095,7 @@ export function CalculatorView() {
                   {dict.clientSends}
                 </div>
                 <div className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums mt-1.5">
-                  {formatCfa(result.paid, lang)}
+                  {clientSendDisplay}
                 </div>
               </div>
 
@@ -864,7 +1105,7 @@ export function CalculatorView() {
                   <ArrowDownUp className="w-4 h-4 text-[#2347d6]" />
                 </div>
                 <div className="font-display text-3xl sm:text-4xl font-bold text-[#2347d6] tabular-nums mt-1.5">
-                  {formatFx(result.recv, result.cur, lang)}
+                  {recipientGetDisplay}
                 </div>
               </div>
             </div>

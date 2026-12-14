@@ -69,9 +69,14 @@ const DEFAULT_SETTINGS: WorkspaceSettings = {
   stockOffsetUsd: 0,
   stockOffsetEur: 0,
   stockOffsetUsdt: 0,
+  inRateTry: 0,
+  inRateUsd: 0,
+  inRateEur: 0,
+  inRateUsdt: 0,
 };
 
 const DEFAULT_CALC: CalcState = {
+  direction: 'cfa_to_fx',
   cur: 'TRY',
   mode: 'depot',
   amount: 100000,
@@ -383,6 +388,10 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
             stockOffsetUsd: Number(d.stockOffsetUsd ?? 0),
             stockOffsetEur: Number(d.stockOffsetEur ?? 0),
             stockOffsetUsdt: Number(d.stockOffsetUsdt ?? 0),
+            inRateTry: Number(d.inRateTry ?? 0),
+            inRateUsd: Number(d.inRateUsd ?? 0),
+            inRateEur: Number(d.inRateEur ?? 0),
+            inRateUsdt: Number(d.inRateUsdt ?? 0),
           });
         }
         setSyncState('cloud');
@@ -422,6 +431,7 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
               ownerId: String(x.ownerId || uid),
               refCode: String(x.refCode || 'SAKA'),
               date: String(x.date || ''),
+              direction: x.direction === 'fx_to_cfa' ? 'fx_to_cfa' : 'cfa_to_fx',
               cur: x.cur as CurrencyCode,
               mode: x.mode === 'recoit' ? 'recoit' : 'depot',
               client: String(x.client || ''),
@@ -547,6 +557,10 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
       stockOffsetUsd: Number(patch.stockOffsetUsd ?? settings.stockOffsetUsd),
       stockOffsetEur: Number(patch.stockOffsetEur ?? settings.stockOffsetEur),
       stockOffsetUsdt: Number(patch.stockOffsetUsdt ?? settings.stockOffsetUsdt),
+      inRateTry: Math.max(0, Number(patch.inRateTry ?? settings.inRateTry)),
+      inRateUsd: Math.max(0, Number(patch.inRateUsd ?? settings.inRateUsd)),
+      inRateEur: Math.max(0, Number(patch.inRateEur ?? settings.inRateEur)),
+      inRateUsdt: Math.max(0, Number(patch.inRateUsdt ?? settings.inRateUsdt)),
     };
 
     if (!user) {
@@ -576,6 +590,10 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
         stockOffsetUsd: next.stockOffsetUsd,
         stockOffsetEur: next.stockOffsetEur,
         stockOffsetUsdt: next.stockOffsetUsdt,
+        inRateTry: next.inRateTry,
+        inRateUsd: next.inRateUsd,
+        inRateEur: next.inRateEur,
+        inRateUsdt: next.inRateUsdt,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
@@ -801,6 +819,7 @@ export function SakaProvider({ children }: { children: React.ReactNode }) {
     try {
       await updateDoc(doc(db, 'users', user.uid, 'transactions', id), {
         date: merged.date,
+        direction: merged.direction || 'cfa_to_fx',
         cur: merged.cur,
         mode: merged.mode,
         client: merged.client,

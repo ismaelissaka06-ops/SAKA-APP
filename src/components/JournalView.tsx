@@ -80,7 +80,7 @@ export function JournalView() {
         if (statusFilter === 'paye' && tx.status !== 'paye') return false;
         if (
           statusFilter === 'credit' &&
-          (tx.clientPaidCfa ?? tx.paid) >= tx.paid
+          (tx.direction === 'fx_to_cfa' || (tx.clientPaidCfa ?? tx.paid) >= tx.paid)
         ) {
           return false;
         }
@@ -109,11 +109,15 @@ export function JournalView() {
   }, [expenses, period]);
 
   const totalCollected = filteredTx.reduce(
-    (s, x) => s + (x.clientPaidCfa ?? x.paid),
+    (s, x) => s + (x.direction === 'fx_to_cfa' ? 0 : (x.clientPaidCfa ?? x.paid)),
     0
   );
   const totalDue = filteredTx.reduce(
-    (s, x) => s + Math.max(0, x.paid - (x.clientPaidCfa ?? x.paid)),
+    (s, x) =>
+      s +
+      (x.direction === 'fx_to_cfa'
+        ? 0
+        : Math.max(0, x.paid - (x.clientPaidCfa ?? x.paid))),
     0
   );
   const totalFees = filteredTx.reduce((s, x) => s + x.fee, 0);
@@ -122,8 +126,11 @@ export function JournalView() {
 
   const pendingByCur = (c: CurrencyCode) =>
     filteredTx
-      .filter((x) => x.cur === c && x.status !== 'paye')
+      .filter((x) => x.direction !== 'fx_to_cfa' && x.cur === c && x.status !== 'paye')
       .reduce((s, x) => s + x.recv, 0);
+  const pendingCfa = filteredTx
+    .filter((x) => x.direction === 'fx_to_cfa' && x.status !== 'paye')
+    .reduce((s, x) => s + x.sent, 0);
 
   // 7-day sparkline bars
   const last7Days = useMemo(() => {
@@ -161,13 +168,14 @@ export function JournalView() {
     const headers = [
       dict.ref,
       dict.date,
+      dict.transferDir,
       dict.client,
       dict.phone,
       dict.benef,
       dict.way,
       dict.benefAccount,
       dict.currency,
-      `${dict.given} CFA`,
+      dict.given,
       `${dict.collected} CFA`,
       `${dict.feeH} CFA`,
       `${dict.conv} CFA`,
@@ -175,27 +183,29 @@ export function JournalView() {
       dict.recvH,
       dict.status,
     ];
-    const rows = filteredTx.map((x) =>
-      [
+    const rows = filteredTx.map((x) => {
+      const isRev = x.direction === 'fx_to_cfa';
+      return [
         x.refCode,
         formatDateTime(x.date, lang),
+        isRev ? `${SYMBOLS[x.cur]} -> CFA` : `CFA -> ${SYMBOLS[x.cur]}`,
         x.client,
         x.phone,
         x.benef,
         x.way,
         x.benefAccount,
         x.cur,
-        x.paid,
-        x.clientPaidCfa ?? x.paid,
+        isRev ? `${x.recv} ${x.cur}` : `${x.paid} CFA`,
+        isRev ? 0 : (x.clientPaidCfa ?? x.paid),
         x.fee,
         x.sent,
         x.rate,
-        x.recv,
+        isRev ? `${x.sent} CFA` : `${x.recv} ${x.cur}`,
         x.status === 'paye' ? dict.paid : dict.wait,
       ]
         .map(q)
-        .join(';')
-    );
+        .join(';');
+    });
     const csv = [headers.map(q).join(';'), ...rows].join('\n');
     try {
       await navigator.clipboard.writeText(csv);
@@ -285,10 +295,12 @@ export function JournalView() {
         </div>
         <div className="bg-white dark:bg-slate-900 p-3.5">
           <div className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums leading-snug">
-            {activeCurrencies
-              .filter((c) => pendingByCur(c) > 0 || c === 'TRY' || c === 'USD')
-              .map((c) => formatFx(pendingByCur(c), c, lang))
-              .join(' · ')}
+            {[
+              ...activeCurrencies
+                .filter((c) => pendingByCur(c) > 0 || c === 'TRY' || c === 'USD')
+                .map((c) => formatFx(pendingByCur(c), c, lang)),
+              ...(pendingCfa > 0 ? [formatCfa(pendingCfa, lang)] : []),
+            ].join(' · ')}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400">{dict.toPay}</div>
         </div>
@@ -406,7 +418,10 @@ export function JournalView() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredTx.map((tx) => {
                   const isPaid = tx.status === 'paye';
-                  const due = Math.max(0, tx.paid - (tx.clientPaidCfa ?? tx.paid));
+                  const isReverse = tx.direction === 'fx_to_cfa';
+                  const due = isReverse
+                    ? 0
+                    : Math.max(0, tx.paid - (tx.clientPaidCfa ?? tx.paid));
                   return (
                     <tr
                       key={tx.id}
@@ -414,8 +429,15 @@ export function JournalView() {
                     >
                       <td className="py-3 px-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                         <div>{formatDateTime(tx.date, lang)}</div>
-                        <div className="font-mono text-[11px] text-slate-400">
-                          {tx.refCode}
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="font-mono text-[11px] text-slate-400">
+                            {tx.refCode}
+                          </span>
+                          {isReverse && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                              {SYMBOLS[tx.cur]} → CFA
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -434,12 +456,20 @@ export function JournalView() {
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap tabular-nums">
                         <div className="font-medium text-slate-900 dark:text-white">
-                          {formatCfa(tx.paid, lang)}
+                          {isReverse
+                            ? formatFx(tx.recv, tx.cur, lang)
+                            : formatCfa(tx.paid, lang)}
                         </div>
-                        {due > 0 && (
-                          <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                            {dict.remainingDue}: {formatCfa(due, lang)}
+                        {isReverse ? (
+                          <div className="text-xs text-slate-400">
+                            {formatCfa(tx.paid, lang)}
                           </div>
+                        ) : (
+                          due > 0 && (
+                            <div className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                              {dict.remainingDue}: {formatCfa(due, lang)}
+                            </div>
+                          )
                         )}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap tabular-nums font-medium text-amber-600 dark:text-amber-400">
@@ -447,7 +477,9 @@ export function JournalView() {
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap tabular-nums">
                         <div className="font-semibold text-slate-900 dark:text-white">
-                          {formatFx(tx.recv, tx.cur, lang)}
+                          {isReverse
+                            ? formatCfa(tx.sent, lang)
+                            : formatFx(tx.recv, tx.cur, lang)}
                         </div>
                         <div className="text-xs text-slate-400">
                           1 {SYMBOLS[tx.cur]} = {formatRate(tx.rate, lang)}
@@ -617,6 +649,8 @@ function EditTxModal({
   const { lang } = useSaka();
   const dict = TEXTS[lang];
 
+  const isReverse = tx.direction === 'fx_to_cfa';
+
   const [client, setClient] = useState(tx.client);
   const [phone, setPhone] = useState(tx.phone);
   const [benef, setBenef] = useState(tx.benef);
@@ -628,6 +662,18 @@ function EditTxModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReverse) {
+      await onSave({
+        client,
+        phone,
+        benef,
+        way,
+        benefAccount,
+        note,
+        status,
+      });
+      return;
+    }
     const paidCfa = Math.min(tx.paid, Math.max(0, Math.round(parseNum(clientPaid))));
     let payStatus: ClientPaymentStatus = 'encaisse';
     if (paidCfa <= 0 && tx.paid > 0) payStatus = 'credit';
@@ -717,17 +763,28 @@ function EditTxModal({
               className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono"
             />
           </div>
-          <div>
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
-              {dict.paidNowCfa} (max {formatCfa(tx.paid, lang)})
-            </label>
-            <input
-              inputMode="decimal"
-              value={clientPaid}
-              onChange={(e) => setClientPaid(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
-            />
-          </div>
+          {isReverse ? (
+            <div>
+              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
+                {SYMBOLS[tx.cur]} → CFA
+              </label>
+              <div className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/70 text-sm tabular-nums flex items-center text-slate-700 dark:text-slate-200">
+                {formatFx(tx.recv, tx.cur, lang)} → {formatCfa(tx.sent, lang)}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
+                {dict.paidNowCfa} (max {formatCfa(tx.paid, lang)})
+              </label>
+              <input
+                inputMode="decimal"
+                value={clientPaid}
+                onChange={(e) => setClientPaid(e.target.value)}
+                className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm tabular-nums"
+              />
+            </div>
+          )}
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">
               {dict.status}

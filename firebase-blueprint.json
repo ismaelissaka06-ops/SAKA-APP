@@ -85,6 +85,18 @@
         "stockOffsetUsdt": {
           "type": "number"
         },
+        "inRateTry": {
+          "type": "number"
+        },
+        "inRateUsd": {
+          "type": "number"
+        },
+        "inRateEur": {
+          "type": "number"
+        },
+        "inRateUsdt": {
+          "type": "number"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -193,6 +205,11 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 64
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["cfa_to_fx", "fx_to_cfa"],
+          "maxLength": 16
         },
         "cur": {
           "type": "string",

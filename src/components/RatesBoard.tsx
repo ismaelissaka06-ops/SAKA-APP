@@ -10,6 +10,7 @@ import {
   formatRate,
   getEffectiveRate,
   getEffectiveStock,
+  getInboundRate,
   getManualRate,
   getRateMode,
   getStockOffset,
@@ -41,6 +42,13 @@ function stockOffsetPatch(cur: CurrencyCode, offset: number): Partial<WorkspaceS
   return { stockOffsetTry: offset };
 }
 
+function inRatePatch(cur: CurrencyCode, rate: number): Partial<WorkspaceSettings> {
+  if (cur === 'USD') return { inRateUsd: rate };
+  if (cur === 'EUR') return { inRateEur: rate };
+  if (cur === 'USDT') return { inRateUsdt: rate };
+  return { inRateTry: rate };
+}
+
 export function RatesBoard({ compact = false }: { compact?: boolean }) {
   const {
     lang,
@@ -68,6 +76,10 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
   // Inline manual rate editing
   const [editingRateCur, setEditingRateCur] = useState<CurrencyCode | null>(null);
   const [rateDraft, setRateDraft] = useState('');
+
+  // Inline inbound (FX -> CFA) rate editing
+  const [editingInRateCur, setEditingInRateCur] = useState<CurrencyCode | null>(null);
+  const [inRateDraft, setInRateDraft] = useState('');
 
   // Inline manual stock adjustment
   const [editingStockCur, setEditingStockCur] = useState<CurrencyCode | null>(null);
@@ -125,6 +137,19 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
       await updateSettings(rateModePatch(cur, 'auto'));
       setEditingRateCur((curr) => (curr === cur ? null : curr));
     }
+  };
+
+  const openInRateEdit = (cur: CurrencyCode) => {
+    const current = getInboundRate(settings, cur);
+    setEditingInRateCur(cur);
+    setInRateDraft(current > 0 ? String(current).replace('.', ',') : '');
+  };
+
+  const saveInRate = async (cur: CurrencyCode) => {
+    const val = parseNum(inRateDraft);
+    if (val < 0) return;
+    await updateSettings(inRatePatch(cur, val));
+    setEditingInRateCur(null);
   };
 
   const openStockEdit = (cur: CurrencyCode) => {
@@ -206,7 +231,9 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
             const mode = getRateMode(settings, cur);
             const rate = getEffectiveRate(hackach, settings, cur, 'latest');
             const avg = weightedRateOf(hackach, cur);
+            const inRate = getInboundRate(settings, cur);
             const isEditing = editingRateCur === cur;
+            const isEditingIn = editingInRateCur === cur;
 
             return (
               <div
@@ -215,7 +242,7 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {dict.hkRate} · 1 {SYMBOLS[cur]}
+                    {dict.outRateShort} · 1 {SYMBOLS[cur]}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
@@ -286,6 +313,62 @@ export function RatesBoard({ compact = false }: { compact?: boolean }) {
                     )}
                   </>
                 )}
+
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-1.5 mt-0.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {dict.inRateShort} · {SYMBOLS[cur]} → CFA
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => (isEditingIn ? setEditingInRateCur(null) : openInRateEdit(cur))}
+                      title={dict.editInRate}
+                      aria-label={dict.editInRate}
+                      className="p-1 rounded-md text-slate-400 hover:text-[#2347d6] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  {isEditingIn ? (
+                    <div className="flex items-center gap-1 mt-1">
+                      <input
+                        inputMode="decimal"
+                        value={inRateDraft}
+                        onChange={(e) => setInRateDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void saveInRate(cur);
+                          }
+                        }}
+                        placeholder="11,5"
+                        autoFocus
+                        className="w-full min-h-[34px] px-2 rounded-lg border-2 border-[#2347d6] bg-white dark:bg-slate-950 font-display text-sm font-bold tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void saveInRate(cur)}
+                        aria-label={dict.save}
+                        className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg bg-[#2347d6] text-white cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingInRateCur(null)}
+                        aria-label={dict.cancel}
+                        className="min-h-[34px] min-w-[30px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="text-xs font-bold text-[#2347d6] dark:text-[#86a0ff] tabular-nums">
+                      {inRate > 0 ? `${formatRate(inRate, lang)} CFA` : dict.noRate}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}

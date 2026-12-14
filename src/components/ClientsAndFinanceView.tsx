@@ -91,7 +91,10 @@ export function ClientsAndFinanceView() {
     for (const tx of transactions) {
       const key = tx.client.trim().toLowerCase();
       const prev = map.get(key) || { volume: 0, debt: 0, count: 0 };
-      const due = Math.max(0, tx.paid - (tx.clientPaidCfa ?? tx.paid));
+      const due =
+        tx.direction === 'fx_to_cfa'
+          ? 0
+          : Math.max(0, tx.paid - (tx.clientPaidCfa ?? tx.paid));
       map.set(key, {
         volume: prev.volume + tx.paid,
         debt: prev.debt + due,

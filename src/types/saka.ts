@@ -1,5 +1,7 @@
 export type CurrencyCode = 'TRY' | 'USD' | 'EUR' | 'USDT';
 
+export type TransferDirection = 'cfa_to_fx' | 'fx_to_cfa';
+
 export type CalcMode = 'depot' | 'recoit';
 
 export type PayoutStatus = 'attente' | 'paye';
@@ -37,6 +39,10 @@ export interface WorkspaceSettings {
   stockOffsetUsd: number;
   stockOffsetEur: number;
   stockOffsetUsdt: number;
+  inRateTry: number;
+  inRateUsd: number;
+  inRateEur: number;
+  inRateUsdt: number;
 }
 
 export interface HackachTransfer {
@@ -54,6 +60,7 @@ export interface Transaction {
   ownerId: string;
   refCode: string;
   date: string;
+  direction?: TransferDirection;
   cur: CurrencyCode;
   mode: CalcMode;
   client: string;
@@ -95,6 +102,7 @@ export interface Expense {
 }
 
 export interface CalcState {
+  direction: TransferDirection;
   cur: CurrencyCode;
   mode: CalcMode;
   amount: number;
@@ -106,6 +114,7 @@ export interface CalcState {
 
 export interface CalcResult {
   err?: 'needRate' | 'typeAmt' | 'badFee';
+  direction: TransferDirection;
   cur: CurrencyCode;
   feePct: number;
   rate: number;
@@ -136,6 +145,7 @@ export interface LegacyBackupParsed {
     id: string;
     refCode: string;
     date: string;
+    direction?: TransferDirection;
     cur: CurrencyCode;
     mode: CalcMode;
     client: string;
